@@ -1,0 +1,30 @@
+# Local working files
+handoffs/
+CLAUDE.local.md
+
+# Data and learning notes stay out of git
+/data/
+/learning/
+
+# Secrets and environments
+.env
+.venv/
+
+# Python and tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+
+# Local editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist/
+build/
+*.egg-info/

@@ -1,0 +1,30 @@
+[project]
+name = "trial-termination-risk"
+version = "0.1.0"
+description = "Predicting early termination of industry-sponsored Phase 2/3 trials from registration-time ClinicalTrials.gov data"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "duckdb>=2.0.1",
+    "pandas>=3.1.1",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.4",
+    "requests>=2.34.2",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "pytest",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trial_termination_risk"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
