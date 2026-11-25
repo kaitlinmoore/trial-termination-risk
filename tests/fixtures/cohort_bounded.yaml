@@ -1,0 +1,8 @@
+version: cohort_test
+status: test
+study_type: [INTERVENTIONAL]
+phases: [PHASE2, PHASE2/PHASE3, PHASE3]
+lead_sponsor_class: [INDUSTRY]
+registration_date_field: study_first_submitted_date
+registered_on_or_after: "2008-01-01"
+registered_before: "2020-01-01"

@@ -1,0 +1,27 @@
+# Cohort rule v1 (proposed; not yet approved).
+# Who is in the study population. Every later table is built on this rule, so a change
+# here means rebuilding downstream tables; log it in docs/changelog.md.
+version: cohort_v1
+status: proposed
+
+# Values are matched after canonicalization (upper case, spaces removed, so "Phase 2"
+# and "PHASE2" both become PHASE2). The raw AACT strings observed in the pinned snapshot
+# are listed in docs/data_audit.md.
+study_type: [INTERVENTIONAL]
+phases: [PHASE2, PHASE2/PHASE3, PHASE3]
+lead_sponsor_class: [INDUSTRY]
+
+# The window is keyed on registration (first-submitted) date, never start date.
+registration_date_field: study_first_submitted_date
+registered_on_or_after: "2008-01-01"
+# Upper bound comes from the resolvable window found in the data audit. Exclusive.
+registered_before: null
+
+# Field provenance. In AACT, phase, study type and sponsor class are latest-record
+# values: a trial whose phase or sponsor class changed after registration is filtered
+# on what it says now. The audit measures how often that happens where history exists.
+field_source:
+  study_type: latest_record
+  phase: latest_record
+  lead_sponsor_class: latest_record
+  study_first_submitted_date: fixed_at_registration
