@@ -25,21 +25,21 @@ Cohort with no upper bound: 38,330 trials registered 2008-2026. Within the propo
 
 ## Summary by registration year
 
-| Year | n | Resolved share | Open share | Unknown share | Terminated / resolved | COVID (a): running 2020-21 | Monthly-archive covered (from Jan 2017) |
+| Year | n | Resolved share | Open share | Unknown share | Terminated / resolved | COVID (a): running in window | Monthly-archive covered (from Jan 2017) |
 |---|---|---|---|---|---|---|---|
 | 2008 | 3018 | 0.955 | 0.001 | 0.018 | 0.120 | 0.008 | 0.00 |
 | 2009 | 2348 | 0.939 | 0.000 | 0.032 | 0.125 | 0.006 | 0.00 |
-| 2010 | 2145 | 0.939 | 0.001 | 0.030 | 0.120 | 0.011 | 0.00 |
-| 2011 | 2142 | 0.931 | 0.001 | 0.028 | 0.125 | 0.016 | 0.00 |
-| 2012 | 2021 | 0.930 | 0.002 | 0.025 | 0.124 | 0.040 | 0.00 |
-| 2013 | 1813 | 0.916 | 0.007 | 0.031 | 0.134 | 0.068 | 0.00 |
-| 2014 | 2025 | 0.919 | 0.006 | 0.041 | 0.139 | 0.102 | 0.00 |
-| 2015 | 1911 | 0.891 | 0.016 | 0.053 | 0.132 | 0.181 | 0.00 |
-| 2016 | 1815 | 0.871 | 0.024 | 0.055 | 0.140 | 0.255 | 0.12 |
-| 2017 | 1675 | 0.884 | 0.033 | 0.044 | 0.159 | 0.439 | 1.00 |
-| 2018 | 1884 | 0.835 | 0.058 | 0.070 | 0.192 | 0.684 | 1.00 |
-| 2019 | 1812 | 0.784 | 0.078 | 0.087 | 0.193 | 0.874 | 1.00 |
-| 2020 | 1996 | 0.731 | 0.117 | 0.099 | 0.217 | 0.946 | 1.00 |
+| 2010 | 2145 | 0.939 | 0.001 | 0.030 | 0.120 | 0.010 | 0.00 |
+| 2011 | 2142 | 0.931 | 0.001 | 0.028 | 0.125 | 0.015 | 0.00 |
+| 2012 | 2021 | 0.930 | 0.002 | 0.025 | 0.124 | 0.037 | 0.00 |
+| 2013 | 1813 | 0.916 | 0.007 | 0.031 | 0.134 | 0.065 | 0.00 |
+| 2014 | 2025 | 0.919 | 0.006 | 0.041 | 0.139 | 0.097 | 0.00 |
+| 2015 | 1911 | 0.891 | 0.016 | 0.053 | 0.132 | 0.171 | 0.00 |
+| 2016 | 1815 | 0.871 | 0.024 | 0.055 | 0.140 | 0.242 | 0.12 |
+| 2017 | 1675 | 0.884 | 0.033 | 0.044 | 0.159 | 0.417 | 1.00 |
+| 2018 | 1884 | 0.835 | 0.058 | 0.070 | 0.192 | 0.647 | 1.00 |
+| 2019 | 1812 | 0.784 | 0.078 | 0.087 | 0.193 | 0.850 | 1.00 |
+| 2020 | 1996 | 0.731 | 0.117 | 0.099 | 0.217 | 0.945 | 1.00 |
 | 2021 | 2235 | 0.662 | 0.164 | 0.113 | 0.248 | 0.764 | 1.00 |
 | 2022 | 1919 | 0.600 | 0.229 | 0.120 | 0.214 | 0.064 | 1.00 |
 | 2023 | 1744 | 0.488 | 0.379 | 0.105 | 0.150 | 0.027 | 1.00 |
@@ -104,7 +104,7 @@ Under the proposed split, monthly archives would cover the held-out band (2017-2
 
 ## COVID exposure
 
-**(a) Latest record.** Share of trials whose start-to-completion interval overlaps 2020-2021: under 5% for registrations up to 2012, 18% for 2015, 44% for 2017, 68% for 2018, 87-95% for 2019-2020. Share whose primary completion or completion date falls in 2020-2021: 28% for 2017 registrations, 43% for 2018, 47% for 2019. Measurement only; no exclusion.
+**(a) Latest record.** Window 2020-03-01 to 2021-12-31 (realigned on 2026-11-28 from calendar 2020-2021 to the window the evaluation strata use; see the changelog). Share of trials whose start-to-completion interval overlaps the window: under 5% for registrations up to 2012, 17% for 2015, 42% for 2017, 65% for 2018, 85-94% for 2019-2020. Share whose primary completion or completion date falls in the window: 25% for 2017 registrations, 38% for 2018, 45% for 2019. Measurement only; no exclusion.
 
 **(b) As-registered planned completion in or after 2020.** Not measured: it needs the first version of each record, and no history source is available (H6). Monthly archives could supply it for registrations from 2017 onward, after a download.
 
@@ -116,17 +116,17 @@ Under the proposed split, monthly archives would cover the held-out band (2017-2
 
 Keyed on registration year (`study_first_submitted_date`). Status counts and COVID exposure (a) only. Exposure (b) is unavailable (see above).
 
-| Layout | Band | Years | n | Resolved | Resolved share | Terminated / resolved | COVID (a) running 2020-21 | COVID (a) completion 2020-21 |
+| Layout | Band | Years | n | Resolved | Resolved share | Terminated / resolved | COVID (a) running in window | COVID (a) completion in window |
 |---|---|---|---|---|---|---|---|---|
-| **A** (window 2008-2018) | train | 2008-2014 | 15,512 | 14,497 | 0.935 | 0.126 | 0.033 | 0.018 |
-| | validation | 2015-2016 | 3,726 | 3,283 | 0.881 | 0.136 | 0.217 | 0.132 |
-| | held-out | 2017-2018 | 3,559 | 3,053 | 0.858 | 0.176 | 0.568 | 0.355 |
-| **B** (window 2008-2018, wider held-out) | train | 2008-2013 | 13,487 | 12,636 | 0.937 | 0.124 | 0.022 | 0.012 |
-| | validation | 2014-2015 | 3,936 | 3,563 | 0.905 | 0.136 | 0.140 | 0.085 |
-| | held-out | 2016-2018 | 5,374 | 4,634 | 0.862 | 0.164 | 0.463 | 0.287 |
-| **C** (window 2008-2019) | train | 2008-2015 | 17,423 | 16,199 | 0.930 | 0.127 | 0.049 | 0.029 |
-| | validation | 2016-2017 | 3,490 | 3,061 | 0.877 | 0.150 | 0.343 | 0.213 |
-| | held-out | 2018-2019 | 3,696 | 2,994 | 0.810 | 0.192 | 0.777 | 0.448 |
+| **A** (window 2008-2018) | train | 2008-2014 | 15,512 | 14,497 | 0.935 | 0.126 | 0.031 | 0.016 |
+| | validation | 2015-2016 | 3,726 | 3,283 | 0.881 | 0.136 | 0.206 | 0.120 |
+| | held-out | 2017-2018 | 3,559 | 3,053 | 0.858 | 0.176 | 0.539 | 0.322 |
+| **B** (window 2008-2018, wider held-out) | train | 2008-2013 | 13,487 | 12,636 | 0.937 | 0.124 | 0.021 | 0.011 |
+| | validation | 2014-2015 | 3,936 | 3,563 | 0.905 | 0.136 | 0.133 | 0.077 |
+| | held-out | 2016-2018 | 5,374 | 4,634 | 0.862 | 0.164 | 0.439 | 0.261 |
+| **C** (window 2008-2019) | train | 2008-2015 | 17,423 | 16,199 | 0.930 | 0.127 | 0.046 | 0.026 |
+| | validation | 2016-2017 | 3,490 | 3,061 | 0.877 | 0.150 | 0.326 | 0.194 |
+| | held-out | 2018-2019 | 3,696 | 2,994 | 0.810 | 0.192 | 0.747 | 0.416 |
 
 **Recommendation: A** (written to `configs/split_v1.json`, status proposed).
 
@@ -137,7 +137,7 @@ Keyed on registration year (`study_first_submitted_date`). Status counts and COV
 Caveats that apply to every layout:
 
 - **Base-rate drift.** The terminated share among resolved trials rises from train to held-out in all three layouts (A: 0.126, 0.136, 0.176). Part of that is censoring and part is real change. Calibration fitted on validation will be off on held-out by roughly that gap; this should be reported, not tuned away.
-- **COVID.** Any recent held-out band is COVID-exposed: 57% of A's held-out trials were running during 2020-2021, against 3% of train. Options for D2: accept and report it; add exposure as a stratifier in evaluation; or treat registration years 2019-2021 as a separate exploratory band. None of these excludes trials on actual end dates.
+- **COVID.** Any recent held-out band is COVID-exposed: 54% of A's held-out trials were running during the COVID window (2020-03-01 to 2021-12-31), against 3% of train. Options for D2: accept and report it; add exposure as a stratifier in evaluation; or treat registration years 2019-2021 as a separate exploratory band. None of these excludes trials on actual end dates.
 - **History coverage.** Monthly archives cover A's held-out band and none of train (H6), so an archive-based as-registered feature set would exist only for the newest trials.
 
 ## Open decisions this audit feeds

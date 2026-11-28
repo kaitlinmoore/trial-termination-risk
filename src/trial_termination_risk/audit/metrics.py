@@ -30,7 +30,9 @@ STATUS_GROUPS = {
     **{s: "open" for s in OPEN},
 }
 
-COVID_START = pd.Timestamp("2020-01-01")
+# COVID window, both ends inclusive. Set in docs/methodology.md (2020-03-01 to 2021-12-31);
+# the audit's descriptive measure uses the same window as the evaluation strata.
+COVID_START = pd.Timestamp("2020-03-01")
 COVID_END = pd.Timestamp("2021-12-31")
 
 
@@ -99,9 +101,10 @@ def stale_open_by_year(df: pd.DataFrame, snapshot: date, years: float = 2.0) -> 
 def covid_exposure_latest(df: pd.DataFrame) -> pd.DataFrame:
     """COVID exposure (a), latest record only, by year. Measurement, not an exclusion rule.
 
-    completion_in_window: primary completion or completion date falls in 2020-2021.
+    completion_in_covid_window: primary completion or completion date falls in the window
+    (COVID_START to COVID_END, 2020-03-01 to 2021-12-31).
     running_in_window: the interval from start (registration date if start is missing)
-    to the later of the two completion dates overlaps 2020-2021.
+    to the later of the two completion dates overlaps the window.
     """
     start = pd.to_datetime(df["start_date"]).fillna(pd.to_datetime(df["study_first_submitted_date"]))
     pcd = pd.to_datetime(df["primary_completion_date"])
@@ -120,8 +123,8 @@ def covid_exposure_latest(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(
         {
             "n": g.size(),
-            "completion_in_2020_21": g["completion_in_window"].mean(),
-            "running_in_2020_21": g["running_in_window"].mean(),
+            "completion_in_covid_window": g["completion_in_window"].mean(),
+            "running_in_covid_window": g["running_in_window"].mean(),
             "end_date_missing": g["end_missing"].mean(),
         }
     )
@@ -210,8 +213,8 @@ def summarize_bands(df: pd.DataFrame, bands: dict[str, tuple[int, int]]) -> pd.D
                 "resolved": int(resolved),
                 "resolved_share": resolved / n if n else float("nan"),
                 "terminated_share_resolved": s["terminated"].sum() / resolved if resolved else float("nan"),
-                "covid_a_running_2020_21": (c["running_in_2020_21"] * c["n"]).sum() / c["n"].sum() if n else float("nan"),
-                "covid_a_completion_2020_21": (c["completion_in_2020_21"] * c["n"]).sum() / c["n"].sum() if n else float("nan"),
+                "covid_a_running": (c["running_in_covid_window"] * c["n"]).sum() / c["n"].sum() if n else float("nan"),
+                "covid_a_completion": (c["completion_in_covid_window"] * c["n"]).sum() / c["n"].sum() if n else float("nan"),
             }
         )
     return pd.DataFrame(rows).set_index("band")

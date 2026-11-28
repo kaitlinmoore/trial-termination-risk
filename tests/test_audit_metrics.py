@@ -63,11 +63,27 @@ def test_why_stopped_rate(cohort):
 def test_covid_exposure(cohort):
     t = metrics.covid_exposure_latest(cohort)
     # 2019: N5 runs through window; N6 completes in window; N7 runs through; N8 completes in window.
-    assert t.loc[2019, "running_in_2020_21"] == pytest.approx(1.0)
-    assert t.loc[2019, "completion_in_2020_21"] == pytest.approx(3 / 4)
+    assert t.loc[2019, "running_in_covid_window"] == pytest.approx(1.0)
+    assert t.loc[2019, "completion_in_covid_window"] == pytest.approx(3 / 4)
     # 2010: nothing in the window; N3 and N4 have no end date.
-    assert t.loc[2010, "running_in_2020_21"] == 0
+    assert t.loc[2010, "running_in_covid_window"] == 0
     assert t.loc[2010, "end_date_missing"] == pytest.approx(0.5)
+
+
+def test_covid_window_starts_in_march_2020():
+    # The window is 2020-03-01 to 2021-12-31: a trial ending in February 2020 is outside
+    # it, one ending on 2020-03-01 is inside, and one starting on 2022-01-01 is outside.
+    df = metrics.add_audit_columns(pd.DataFrame({
+        "nct_id": ["A", "B", "C"],
+        "study_first_submitted_date": ["2018-01-01"] * 3,
+        "overall_status": ["COMPLETED"] * 3,
+        "start_date": ["2018-06-01", "2018-06-01", "2022-01-01"],
+        "primary_completion_date": ["2020-02-29", "2020-03-01", "2023-01-01"],
+        "completion_date": [None, None, None],
+    }))
+    t = metrics.covid_exposure_latest(df)
+    assert t.loc[2018, "running_in_covid_window"] == pytest.approx(1 / 3)
+    assert t.loc[2018, "completion_in_covid_window"] == pytest.approx(1 / 3)
 
 
 def test_stale_open(cohort):
