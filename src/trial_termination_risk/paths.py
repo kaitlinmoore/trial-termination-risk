@@ -40,8 +40,13 @@ def data_dir(env: Mapping[str, str] | None = None) -> Path:
 
 
 def aact_dir(snapshot_date: str, env: Mapping[str, str] | None = None) -> Path:
-    """Folder holding the unpacked AACT flat files for one pinned snapshot (YYYY-MM-DD)."""
-    return data_dir(env) / "aact" / snapshot_date
+    """Folder holding the unpacked AACT flat files for one pinned snapshot.
+
+    `snapshot_date` is ISO (YYYY-MM-DD). The folder uses AACT's own compact form
+    (YYYYMMDD), so it matches the archive name `<YYYYMMDD>_export_ctgov.zip` that
+    sits beside the extracted tables.
+    """
+    return data_dir(env) / "aact" / snapshot_date.replace("-", "")
 
 
 def history_dir(env: Mapping[str, str] | None = None) -> Path:

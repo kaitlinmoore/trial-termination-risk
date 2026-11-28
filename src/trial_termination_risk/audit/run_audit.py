@@ -31,6 +31,23 @@ _SUFFIX = re.compile(
 )
 
 
+# Academic and professional degrees, used to spot individuals listed as lead sponsors.
+_PERSON = r"(?:M\.D\.|Ph\.?D|Pharm\.?D|MBBS|FAPCR)"
+
+# Candidate band layouts for the split proposal (registration years, inclusive). Each
+# is summarized with status counts and COVID exposure only, so the held-out band is
+# touched for nothing else. The chosen one is written to configs/split_v1.json by hand.
+LAYOUTS: dict[str, dict[str, tuple[int, int]]] = {
+    "A (window 2008-2018)": {"train": (2008, 2014), "validation": (2015, 2016), "heldout": (2017, 2018)},
+    "B (window 2008-2018, wider held-out)": {"train": (2008, 2013), "validation": (2014, 2015), "heldout": (2016, 2018)},
+    "C (window 2008-2019)": {"train": (2008, 2015), "validation": (2016, 2017), "heldout": (2018, 2019)},
+}
+
+# AACT monthly archives are listed by year back to 2017; the earliest month is not
+# confirmed, so coverage is shown for a January 2017 start and, conservatively, 2018.
+ARCHIVE_STARTS = ("2017-01-01", "2018-01-01")
+
+
 def rough_sponsor_key(name: str) -> str:
     """Lower-case, drop punctuation and common corporate suffixes. Feasibility check only."""
     text = _SUFFIX.sub(" ", str(name).lower())
@@ -86,13 +103,25 @@ def run(snapshot: str) -> str:
     out.append("## H1/H2 status by registration year\n\n" + md(status) + "\n")
     out.append("## H1 why-stopped non-null rate among terminated\n\n" + md(metrics.why_stopped_rate(cohort)) + "\n")
 
-    type_cols = [c for c in ["enrollment_type", "primary_completion_date_type", "completion_date_type"]
+    type_cols = [c for c in ["enrollment_type", "start_date_type", "primary_completion_date_type",
+                             "completion_date_type"]
                  if c in {r[0] for r in con.execute("DESCRIBE studies").fetchall()}]
     if type_cols:
         types = con.execute(f"SELECT nct_id, {', '.join(type_cols)} FROM studies").df()
         merged = cohort[["nct_id", "reg_year"]].merge(types, on="nct_id", how="left")
         out.append("## H3 share of latest-record fields marked ACTUAL (overwritten since registration)\n\n"
                    + md(metrics.date_type_actual_shares(merged, type_cols)) + "\n")
+
+    # AACT keeps one trace of history: countries dropped from a record stay, flagged
+    # removed (stored as t/f in the flat files).
+    countries = con.execute(
+        "SELECT nct_id, bool_or(lower(removed) IN ('t', 'true')) AS any_removed FROM countries GROUP BY 1"
+    ).df()
+    merged = cohort[["nct_id", "reg_year"]].merge(countries, on="nct_id", how="left")
+    merged["any_removed"] = merged["any_removed"].fillna(False).astype(bool)
+    removed = merged.groupby("reg_year")["any_removed"].agg(n="size", share_with_removed_country="mean")
+    out.append("## H3 share of trials with a country removed since registration (AACT countries.removed)\n\n"
+               + md(removed) + "\n")
 
     lead_names = cohort["lead_sponsor_name"].dropna()
     keys = lead_names.map(rough_sponsor_key)
@@ -104,6 +133,10 @@ def run(snapshot: str) -> str:
     variants = (pd.DataFrame({"raw": lead_names, "key": keys}).drop_duplicates()
                 .groupby("key")["raw"].agg(["nunique", lambda s: " / ".join(sorted(s)[:4])]))
     variants.columns = ["raw_variants", "examples"]
+    # Some "industry" lead sponsors are individuals (a name with degrees). They count in the
+    # totals above but are left out of the committed examples, which name organizations only.
+    person = variants["examples"].str.contains(_PERSON, regex=True)
+    variants = variants.loc[~person]
     out.append(md(variants.sort_values("raw_variants", ascending=False).head(10)) + "\n")
 
     out.append("## H5 last-update lag (years before snapshot) by status group\n\n"
@@ -111,6 +144,24 @@ def run(snapshot: str) -> str:
     out.append("## H5 unknown status and stale open trials by year\n\n"
                + md(metrics.stale_open_by_year(cohort, snap_date)) + "\n")
     out.append("## COVID exposure (a), latest record\n\n" + md(metrics.covid_exposure_latest(cohort)) + "\n")
+
+    lag_post = (pd.to_datetime(cohort["study_first_posted_date"])
+                - pd.to_datetime(cohort["study_first_submitted_date"])).dt.days
+    out.append(
+        "## H6 AACT monthly-archive coverage (point-in-time route)\n\n"
+        "Days from first submission to first posting, cohort: median "
+        f"{lag_post.median():.0f}, p90 {lag_post.quantile(0.9):.0f}, "
+        f"missing posting date {int(lag_post.isna().sum())}.\n"
+    )
+    for start in ARCHIVE_STARTS:
+        out.append(f"### Earliest monthly archive {start}\n\n"
+                   + md(metrics.archive_coverage(cohort, start), ".2f") + "\n")
+
+    out.append("## Split layouts (status counts and COVID exposure (a) only)\n\n"
+               "COVID exposure (b), as-registered planned completion, needs record history and is not"
+               " available from AACT.\n")
+    for name, bands in LAYOUTS.items():
+        out.append(f"### Layout {name}\n\n" + md(metrics.summarize_bands(cohort, bands)) + "\n")
 
     lengths = con.execute("SELECT nct_id, length(criteria) AS chars FROM eligibilities").df()
     merged = cohort[["nct_id", "reg_year"]].merge(lengths, on="nct_id", how="left")

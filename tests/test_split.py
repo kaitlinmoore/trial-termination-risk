@@ -72,3 +72,10 @@ def test_inverted_band_is_rejected():
     raw["bands"]["train"]["first_year"] = 2015
     with pytest.raises(ValueError, match="starts after"):
         parse_split(raw)
+
+
+def test_project_split_is_proposed_and_keyed_on_registration_date():
+    split = load_split()  # configs/split_v1.json
+    assert split.status == "proposed"
+    assert split.key_field == "study_first_submitted_date"
+    assert [b.name for b in split.bands] == ["train", "validation", "heldout"]

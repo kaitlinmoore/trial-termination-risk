@@ -140,9 +140,21 @@ def probe(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--sample", type=Path, required=True, help="text file, one NCT id per line")
+    parser.add_argument(
+        "--draw-from",
+        type=Path,
+        help="cohort CSV (nct_id, study_first_submitted_date); if given, draw the fixed-seed "
+        "sample from it and write it to --sample before probing",
+    )
+    parser.add_argument("--n", type=int, default=200, help="sample size when drawing")
     parser.add_argument("--max-trials", type=int, default=3)
     parser.add_argument("--delay", type=float, default=2.0)
     args = parser.parse_args()
+    if args.draw_from is not None:
+        # Written once and reused, so every probe run on the "sample" sees the same trials.
+        ids = draw_sample(pd.read_csv(args.draw_from), n=args.n)
+        args.sample.parent.mkdir(parents=True, exist_ok=True)
+        args.sample.write_text("\n".join(ids) + "\n", encoding="utf-8")
     ids = [line.strip() for line in args.sample.read_text().splitlines() if line.strip()]
     run_dir = history_dir() / "probe" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     logs = probe(ids[: args.max_trials], run_dir, delay_s=args.delay)

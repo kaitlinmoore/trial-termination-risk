@@ -144,6 +144,45 @@ def date_type_actual_shares(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     return pd.DataFrame({c: g[c].apply(lambda s: s.astype(str).str.upper().eq("ACTUAL").mean()) for c in cols})
 
 
+def next_monthly_archive(posted: pd.Series) -> pd.Series:
+    """Date of the first AACT monthly archive that can contain a record first posted on `posted`.
+
+    AACT's permanent monthly archives are dated the 1st of each month. A record posted
+    during a month first appears in the archive dated the 1st of the following month,
+    so this is the first day of the month after the posting date. A record posted on
+    the 1st itself is also pushed to the next month, because whether that day's export
+    caught it is not knowable from the data.
+    """
+    dates = pd.to_datetime(posted)
+    return (dates.dt.to_period("M") + 1).dt.to_timestamp()
+
+
+def archive_coverage(df: pd.DataFrame, earliest_archive: str) -> pd.DataFrame:
+    """Point-in-time coverage from AACT monthly archives, by registration year.
+
+    A trial is covered near registration when the first monthly archive after its first
+    posting exists (on or after `earliest_archive`). For covered trials, the lag from
+    registration (first submitted) to that archive says how close to as-registered the
+    archived record is; it is an upper bound on the edits that could have slipped in.
+    Trials posted before the earliest archive appear first in a later archive, which
+    gives a point-in-time view but not an as-registered one.
+    """
+    first = next_monthly_archive(df["study_first_posted_date"])
+    lag_days = (first - pd.to_datetime(df["study_first_submitted_date"])).dt.days
+    covered = first >= pd.Timestamp(earliest_archive)
+    tmp = df.assign(covered=covered, lag_days=lag_days.where(covered))
+    g = tmp.groupby("reg_year")
+    return pd.DataFrame(
+        {
+            "n": g.size(),
+            "covered": g["covered"].sum(),
+            "covered_share": g["covered"].mean(),
+            "lag_days_median": g["lag_days"].median(),
+            "lag_days_p90": g["lag_days"].quantile(0.9),
+        }
+    )
+
+
 def length_summary(lengths: pd.Series) -> dict[str, float]:
     """D4: character-length distribution and a rough token estimate (chars / 4)."""
     s = lengths.dropna()

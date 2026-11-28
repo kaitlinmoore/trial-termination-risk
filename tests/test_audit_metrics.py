@@ -106,3 +106,30 @@ def test_external_overlap_by_year():
     t = overlap_by_year(cohort, deposit)
     assert t.loc[2014, "in_deposit"] == 1 and t.loc[2014, "share_of_cohort"] == 0.5
     assert t.loc[2015, "in_deposit"] == 1 and t.loc[2016, "in_deposit"] == 0
+
+
+def test_next_monthly_archive_is_first_of_following_month():
+    posted = pd.Series(["2017-01-01", "2017-01-31", "2016-12-15", None])
+    got = metrics.next_monthly_archive(posted)
+    assert list(got[:3]) == [pd.Timestamp("2017-02-01"), pd.Timestamp("2017-02-01"), pd.Timestamp("2017-01-01")]
+    assert pd.isna(got[3])
+
+
+def test_archive_coverage_counts_and_lags():
+    df = pd.DataFrame(
+        {
+            "nct_id": ["A", "B", "C", "D"],
+            "study_first_submitted_date": ["2016-11-20", "2016-12-10", "2017-03-05", "2017-03-20"],
+            "study_first_posted_date": ["2016-11-25", "2016-12-15", "2017-03-10", "2017-04-02"],
+        }
+    )
+    df["reg_year"] = pd.to_datetime(df["study_first_submitted_date"]).dt.year
+    table = metrics.archive_coverage(df, "2017-01-01")
+    # A: first archive 2016-12-01, before the earliest one, so not covered.
+    # B: 2017-01-01, covered, 22 days after registration.
+    assert table.loc[2016, "covered"] == 1
+    assert table.loc[2016, "covered_share"] == pytest.approx(0.5)
+    assert table.loc[2016, "lag_days_median"] == 22
+    # C: 2017-04-01 (27 days); D: 2017-05-01 (42 days).
+    assert table.loc[2017, "covered"] == 2
+    assert table.loc[2017, "lag_days_median"] == pytest.approx(34.5)

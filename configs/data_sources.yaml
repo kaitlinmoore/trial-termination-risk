@@ -6,14 +6,27 @@ aact:
   url: https://aact.ctti-clinicaltrials.org
   route: flat-file snapshot (pipe-delimited, one file per table), read in place with DuckDB
   account_required: true   # since the 2026 site update, downloads sit behind a free account
-  snapshot_date: null      # PENDING: set when the snapshot is downloaded
-  archive_file: null       # PENDING: file name as downloaded
-  sha256: null             # PENDING
-  access_date: null        # PENDING
-  local_path: aact/<snapshot_date>/   # relative to DATA_DIR
+  snapshot_date: "2026-11-01"   # permanent monthly archive dated the 1st of the month
+  archive_file: 20261101_export_ctgov.zip
+  size_bytes: 2559504098
+  sha256: d0cbbea225d1c300fb9c5c1814ab51e9b1493113ba9dbcf5cbd05aebafa0d9d4
+  access_date: "2026-11-25"
+  local_path: aact/20261101/   # relative to DATA_DIR; the zip and its 49 extracted tables
+  tables: 49
   terms: >-
-    PENDING: AACT and ClinicalTrials.gov terms pages did not render to a non-browser
-    client on 2026-11-25; confirm in a browser and record the wording here.
+    PENDING: wording not yet recorded. The AACT and ClinicalTrials.gov terms pages did
+    not render to a non-browser client on 2026-11-25; confirm in a browser and record
+    the wording here and in the README.
+  archive_availability:
+    checked: "2026-11-27"
+    source: AACT download page, viewed in a browser
+    daily_exports: the 30 most recent
+    monthly_archives: permanent, dated the 1st of each month, listed by year back to 2017
+    earliest_month: not confirmed
+    table_compatibility: >-
+      not checked; older archives may use other table layouts or value spellings
+      (for example phase and status strings). Checking needs an older archive, and
+      none has been downloaded.
 
 clinicaltrials_gov_api_v2:
   url: https://clinicaltrials.gov/api/v2
@@ -27,6 +40,9 @@ clinicaltrials_gov_record_history:
   url_pattern_versions: https://clinicaltrials.gov/api/int/studies/{nct}?history=true
   url_pattern_version: https://clinicaltrials.gov/api/int/studies/{nct}/history/{n}
   status_2026_11_25: refused (HTTP 403) to a plain HTTP client with an identifying user agent
+  status_2026_11_27: >-
+    probe (2026-11-28T03:00Z) on a fixed-seed 200-trial cohort sample: first three requests refused (HTTP 403,
+    text/html), run stopped by its three-refusal rule; no versions fetched
   note: undocumented internal endpoints; not usable as a programmatic route at present
 
 # Candidate external sources: availability checks only, not used in any analysis.

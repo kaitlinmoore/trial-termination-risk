@@ -23,7 +23,7 @@ def test_data_dir_blank_value_counts_as_unset():
 
 def test_subfolders_hang_off_data_dir(tmp_path):
     env = {"DATA_DIR": str(tmp_path)}
-    assert paths.aact_dir("2026-11-01", env) == tmp_path / "aact" / "2026-11-01"
+    assert paths.aact_dir("2026-11-01", env) == tmp_path / "aact" / "20261101"
     assert paths.history_dir(env) == tmp_path / "history"
     assert paths.derived_dir(env) == tmp_path / "derived"
 
