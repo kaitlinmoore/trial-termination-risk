@@ -14,9 +14,15 @@ Data is kept out of git. Code reads it from `DATA_DIR`, set in `.env` (see `.env
 
 | Source | URL | Version | Access date | Terms |
 |---|---|---|---|---|
-| AACT flat-file snapshot (CTTI) | https://aact.ctti-clinicaltrials.org | Monthly archive of 2026-11-01 (`20261101_export_ctgov.zip`, 49 tables, SHA-256 in `configs/data_sources.yaml`) | 2026-11-25 | Pending confirmation |
+| AACT flat-file snapshot (CTTI) | https://aact.ctti-clinicaltrials.org | Monthly archive of 2026-11-01 (`20261101_export_ctgov.zip`, 49 tables, SHA-256 in `configs/data_sources.yaml`) | 2026-11-25 | Free for academic, commercial and independent research, with citation ([CTTI citation policy](https://ctti-clinicaltrials.org/citation-policy/)) |
 | ClinicalTrials.gov API v2 (U.S. National Library of Medicine) | https://clinicaltrials.gov/api/v2 | 2.0.5 | 2026-11-25 | Pending confirmation |
 | ClinicalTrials.gov record history | https://clinicaltrials.gov | not used: the history endpoints refuse scripted clients (see `docs/data_audit.md`) | 2026-11-27 | Pending confirmation |
+
+AACT citation, as the CTTI citation policy asks:
+
+> Aggregate Analysis of ClinicalTrials.gov (AACT) Database. Clinical Trials Transformation Initiative (CTTI). Available at: https://aact.ctti-clinicaltrials.org/ (Accessed: 2026-11-25). Version used: monthly archive of 2026-11-01.
+
+The ClinicalTrials.gov terms are still to be confirmed.
 
 ## Setup
 

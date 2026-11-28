@@ -13,10 +13,19 @@ aact:
   access_date: "2026-11-25"
   local_path: aact/20261101/   # relative to DATA_DIR; the zip and its 49 extracted tables
   tables: 49
-  terms: >-
-    PENDING: wording not yet recorded. The AACT and ClinicalTrials.gov terms pages did
-    not render to a non-browser client on 2026-11-25; confirm in a browser and record
-    the wording here and in the README.
+  terms:
+    summary: >-
+      Free to use for academic, commercial and independent research; cite the source.
+      The citation policy asks users to acknowledge CTTI as the source, name it and link
+      to the source page. It sets no endorsement, logo or notification terms.
+    policy_url: https://ctti-clinicaltrials.org/citation-policy/
+    citation: >-
+      Aggregate Analysis of ClinicalTrials.gov (AACT) Database. Clinical Trials
+      Transformation Initiative (CTTI). Available at: https://aact.ctti-clinicaltrials.org/
+      (Accessed: 2026-11-25).
+    recorded: "2026-11-28"   # read in a browser from the AACT site
+    access_date_used: the date the 2026-11-01 archive was downloaded (access_date above)
+    clinicaltrials_gov_terms: pending (the underlying registry's own terms are recorded separately)
   archive_availability:
     checked: "2026-11-27"
     source: AACT download page, viewed in a browser
