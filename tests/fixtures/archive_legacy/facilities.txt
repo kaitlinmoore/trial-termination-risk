@@ -1,0 +1,3 @@
+id|nct_id|status|name|city|state|zip|country
+1|NCT90000001|Not yet recruiting|Site One|Boston|Massachusetts|00000|United States
+2|NCT90000003|Recruiting|Site Two|Paris||00000|France

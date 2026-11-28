@@ -1,0 +1,3 @@
+id|nct_id|mesh_term
+1|NCT90000001|Neoplasms
+2|NCT90000002|Asthma

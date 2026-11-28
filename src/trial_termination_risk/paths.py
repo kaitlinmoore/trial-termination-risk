@@ -57,3 +57,17 @@ def history_dir(env: Mapping[str, str] | None = None) -> Path:
 def derived_dir(env: Mapping[str, str] | None = None) -> Path:
     """Folder for intermediate tables built from the snapshot (never committed)."""
     return data_dir(env) / "derived"
+
+
+def archives_dir(env: Mapping[str, str] | None = None) -> Path:
+    """Folder holding downloaded AACT monthly archives, one subfolder per archive date."""
+    return data_dir(env) / "archives"
+
+
+def archive_dir(archive_date: str, env: Mapping[str, str] | None = None) -> Path:
+    """Folder for one monthly archive (`archive_date` ISO, folder YYYYMMDD).
+
+    Holds the zip as downloaded, its extracted text files while they are needed, and
+    `extracted/` with the parquet rows kept for cohort trials.
+    """
+    return archives_dir(env) / archive_date.replace("-", "")

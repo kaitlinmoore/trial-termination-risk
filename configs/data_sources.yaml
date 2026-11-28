@@ -32,10 +32,14 @@ aact:
     daily_exports: the 30 most recent
     monthly_archives: permanent, dated the 1st of each month, listed by year back to 2017
     earliest_month: not confirmed
+    earliest_archive: "2017-01-05"   # from AACT's archive list (checked 2026-11-28); catalog in configs/archives.yaml
     table_compatibility: >-
-      not checked; older archives may use other table layouts or value spellings
-      (for example phase and status strings). Checking needs an older archive, and
-      none has been downloaded.
+      checked on the 2017-02-18 archive (2026-11-28): 40 of the pinned snapshot's 49 tables;
+      registration date named first_received_date; other value spellings. Mapped to the
+      pinned forms by archives/mapping.py; report in docs/archive_compatibility.md.
+    scripted_download: >-
+      2026-11-28T17:17Z, one unauthenticated GET for an archive URL (no cookies or
+      credentials, redirects not followed): HTTP 302 to the sign-in page. Downloads are manual.
 
 clinicaltrials_gov_api_v2:
   url: https://clinicaltrials.gov/api/v2

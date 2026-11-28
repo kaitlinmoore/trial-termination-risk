@@ -25,7 +25,7 @@ import json
 import random
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -74,7 +74,7 @@ def draw_sample(cohort: pd.DataFrame, n: int = 200, seed: int = 20261125) -> lis
 
 def _get(session: requests.Session, url: str, nct_id: str, kind: str) -> tuple[RequestLog, dict | None]:
     started = time.monotonic()
-    log = RequestLog(nct_id, kind, url, None, 0.0, requested_at=datetime.now(timezone.utc).isoformat())
+    log = RequestLog(nct_id, kind, url, None, 0.0, requested_at=datetime.now(UTC).isoformat())
     try:
         resp = session.get(url, timeout=30)
         log.status = resp.status_code
@@ -156,7 +156,7 @@ def main() -> None:
         args.sample.parent.mkdir(parents=True, exist_ok=True)
         args.sample.write_text("\n".join(ids) + "\n", encoding="utf-8")
     ids = [line.strip() for line in args.sample.read_text().splitlines() if line.strip()]
-    run_dir = history_dir() / "probe" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_dir = history_dir() / "probe" / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     logs = probe(ids[: args.max_trials], run_dir, delay_s=args.delay)
     for entry in logs:
         print(entry.nct_id, entry.kind, entry.status, entry.elapsed_s, entry.error or "")

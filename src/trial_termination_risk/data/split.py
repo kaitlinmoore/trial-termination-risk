@@ -18,6 +18,7 @@ code that asks for a band from picking them up by accident.
 
 from __future__ import annotations
 
+import itertools
 import json
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -80,7 +81,7 @@ def parse_split(raw: dict) -> SplitConfig:
     for band in bands:
         if band.first_year > band.last_year:
             raise ValueError(f"band {band.name} starts after it ends")
-    for earlier, later in zip(bands, bands[1:]):
+    for earlier, later in itertools.pairwise(bands):
         if later.first_year != earlier.last_year + 1:
             raise ValueError(f"bands {earlier.name} and {later.name} overlap or leave a gap")
     development = None

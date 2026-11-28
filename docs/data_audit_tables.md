@@ -224,25 +224,25 @@ Distinct raw lead-sponsor names: 5563; distinct after lower-casing and dropping 
 | 2025 | 2083 | 0.000 | 0.000 |
 | 2026 | 1889 | 0.000 | 0.000 |
 
-## COVID exposure (a), latest record
+## COVID exposure (a), latest record (window 2020-03-01 to 2021-12-31)
 
-| reg_year | n | completion_in_2020_21 | running_in_2020_21 | end_date_missing |
+| reg_year | n | completion_in_covid_window | running_in_covid_window | end_date_missing |
 |---|---|---|---|---|
 | 2008 | 3018 | 0.004 | 0.008 | 0.007 |
-| 2009 | 2348 | 0.005 | 0.006 | 0.009 |
-| 2010 | 2145 | 0.006 | 0.011 | 0.011 |
-| 2011 | 2142 | 0.010 | 0.016 | 0.011 |
-| 2012 | 2021 | 0.022 | 0.040 | 0.006 |
-| 2013 | 1813 | 0.033 | 0.068 | 0.000 |
-| 2014 | 2025 | 0.061 | 0.102 | 0.000 |
-| 2015 | 1911 | 0.111 | 0.181 | 0.000 |
-| 2016 | 1815 | 0.155 | 0.255 | 0.000 |
-| 2017 | 1675 | 0.277 | 0.439 | 0.000 |
-| 2018 | 1884 | 0.425 | 0.684 | 0.000 |
-| 2019 | 1812 | 0.471 | 0.874 | 0.000 |
-| 2020 | 1996 | 0.321 | 0.946 | 0.000 |
+| 2009 | 2348 | 0.004 | 0.006 | 0.009 |
+| 2010 | 2145 | 0.005 | 0.010 | 0.011 |
+| 2011 | 2142 | 0.008 | 0.015 | 0.011 |
+| 2012 | 2021 | 0.019 | 0.037 | 0.006 |
+| 2013 | 1813 | 0.029 | 0.065 | 0.000 |
+| 2014 | 2025 | 0.056 | 0.097 | 0.000 |
+| 2015 | 1911 | 0.099 | 0.171 | 0.000 |
+| 2016 | 1815 | 0.142 | 0.242 | 0.000 |
+| 2017 | 1675 | 0.251 | 0.417 | 0.000 |
+| 2018 | 1884 | 0.385 | 0.647 | 0.000 |
+| 2019 | 1812 | 0.448 | 0.850 | 0.000 |
+| 2020 | 1996 | 0.320 | 0.945 | 0.000 |
 | 2021 | 2235 | 0.087 | 0.764 | 0.000 |
-| 2022 | 1919 | 0.011 | 0.064 | 0.000 |
+| 2022 | 1919 | 0.010 | 0.064 | 0.000 |
 | 2023 | 1744 | 0.007 | 0.027 | 0.000 |
 | 2024 | 1855 | 0.004 | 0.019 | 0.000 |
 | 2025 | 2083 | 0.002 | 0.013 | 0.000 |
@@ -306,27 +306,27 @@ COVID exposure (b), as-registered planned completion, needs record history and i
 
 ### Layout A (window 2008-2018)
 
-| band | years | n | resolved | resolved_share | terminated_share_resolved | covid_a_running_2020_21 | covid_a_completion_2020_21 |
+| band | years | n | resolved | resolved_share | terminated_share_resolved | covid_a_running | covid_a_completion |
 |---|---|---|---|---|---|---|---|
-| train | 2008-2014 | 15512 | 14497 | 0.935 | 0.126 | 0.033 | 0.018 |
-| validation | 2015-2016 | 3726 | 3283 | 0.881 | 0.136 | 0.217 | 0.132 |
-| heldout | 2017-2018 | 3559 | 3053 | 0.858 | 0.176 | 0.568 | 0.355 |
+| train | 2008-2014 | 15512 | 14497 | 0.935 | 0.126 | 0.031 | 0.016 |
+| validation | 2015-2016 | 3726 | 3283 | 0.881 | 0.136 | 0.206 | 0.120 |
+| heldout | 2017-2018 | 3559 | 3053 | 0.858 | 0.176 | 0.539 | 0.322 |
 
 ### Layout B (window 2008-2018, wider held-out)
 
-| band | years | n | resolved | resolved_share | terminated_share_resolved | covid_a_running_2020_21 | covid_a_completion_2020_21 |
+| band | years | n | resolved | resolved_share | terminated_share_resolved | covid_a_running | covid_a_completion |
 |---|---|---|---|---|---|---|---|
-| train | 2008-2013 | 13487 | 12636 | 0.937 | 0.124 | 0.022 | 0.012 |
-| validation | 2014-2015 | 3936 | 3563 | 0.905 | 0.136 | 0.140 | 0.085 |
-| heldout | 2016-2018 | 5374 | 4634 | 0.862 | 0.164 | 0.463 | 0.287 |
+| train | 2008-2013 | 13487 | 12636 | 0.937 | 0.124 | 0.021 | 0.011 |
+| validation | 2014-2015 | 3936 | 3563 | 0.905 | 0.136 | 0.133 | 0.077 |
+| heldout | 2016-2018 | 5374 | 4634 | 0.862 | 0.164 | 0.439 | 0.261 |
 
 ### Layout C (window 2008-2019)
 
-| band | years | n | resolved | resolved_share | terminated_share_resolved | covid_a_running_2020_21 | covid_a_completion_2020_21 |
+| band | years | n | resolved | resolved_share | terminated_share_resolved | covid_a_running | covid_a_completion |
 |---|---|---|---|---|---|---|---|
-| train | 2008-2015 | 17423 | 16199 | 0.930 | 0.127 | 0.049 | 0.029 |
-| validation | 2016-2017 | 3490 | 3061 | 0.877 | 0.150 | 0.343 | 0.213 |
-| heldout | 2018-2019 | 3696 | 2994 | 0.810 | 0.192 | 0.777 | 0.448 |
+| train | 2008-2015 | 17423 | 16199 | 0.930 | 0.127 | 0.046 | 0.026 |
+| validation | 2016-2017 | 3490 | 3061 | 0.877 | 0.150 | 0.326 | 0.194 |
+| heldout | 2018-2019 | 3696 | 2994 | 0.810 | 0.192 | 0.747 | 0.416 |
 
 ## D4 eligibility-criteria length (characters; tokens estimated as chars/4)
 

@@ -15,6 +15,7 @@ Data is kept out of git. Code reads it from `DATA_DIR`, set in `.env` (see `.env
 | Source | URL | Version | Access date | Terms |
 |---|---|---|---|---|
 | AACT flat-file snapshot (CTTI) | https://aact.ctti-clinicaltrials.org | Monthly archive of 2026-11-01 (`20261101_export_ctgov.zip`, 49 tables, SHA-256 in `configs/data_sources.yaml`) | 2026-11-25 | Free for academic, commercial and independent research, with citation ([CTTI citation policy](https://ctti-clinicaltrials.org/citation-policy/)) |
+| AACT monthly archives, 2017-2020 (CTTI) | https://aact.ctti-clinicaltrials.org | the archives listed in `configs/archives.yaml` (downloaded ones carry a SHA-256 there) | 2026-11-28 (2017-02-18 archive) | as for AACT above |
 | ClinicalTrials.gov API v2 (U.S. National Library of Medicine) | https://clinicaltrials.gov/api/v2 | 2.0.5 | 2026-11-25 | Pending confirmation |
 | ClinicalTrials.gov record history | https://clinicaltrials.gov | not used: the history endpoints refuse scripted clients (see `docs/data_audit.md`) | 2026-11-27 | Pending confirmation |
 
@@ -50,6 +51,17 @@ uv run python -m trial_termination_risk.audit.run_audit --snapshot 2026-11-01
 uv run python -m trial_termination_risk.data.cohort_table
 ```
 
+Archive view (exploratory). Match the 2017-2019 trials to AACT monthly archives, check an archive against the pinned snapshot, and extract the matched trials' rows from a downloaded archive (zip extracted in `DATA_DIR/archives/<YYYYMMDD>/`):
+
+```bash
+# configs/archives.yaml, docs/archive_matching.md, DATA_DIR/derived/archive_match_v1.parquet
+uv run python -m trial_termination_risk.archives.catalog
+# docs/archive_compatibility.md
+uv run python -m trial_termination_risk.archives.compat --archive 2017-02-18
+# DATA_DIR/archives/20170218/extracted/
+uv run python -m trial_termination_risk.archives.extract --archive 2017-02-18
+```
+
 The cohort rule, labels and split are approved and described in [docs/methodology.md](docs/methodology.md). The table's columns and invariants are defined in `src/trial_termination_risk/data/schema.py`; nothing is written if the table breaks them. Tests that need the built table are skipped when it is absent.
 
 ## Results
@@ -62,7 +74,7 @@ See [docs/methodology.md](docs/methodology.md), the [data audit](docs/data_audit
 
 ## Limitations and scope
 
-Public registry data only. AACT holds the latest version of each record, so record history is needed for registration-time features, and no history source has been adopted yet. Recent registrations are censored. See the data audit.
+Public registry data only. AACT holds the latest version of each record. For 2017-2019 registrations, an early copy comes from AACT's monthly archives, a median of about two weeks after first posting, so edits made in that window are already in it. Earlier registrations have no registration-time copy. Recent registrations are censored. See the data audit.
 
 ## AI assistance
 

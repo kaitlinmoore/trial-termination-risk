@@ -1,0 +1,5 @@
+id|nct_id|group_type|title|description
+1|NCT90000001|Experimental|Arm A|synthetic
+2|NCT90000001|Placebo Comparator|Arm B|synthetic
+3|NCT90000002|Experimental|Arm A|synthetic
+4|NCT90000003|Experimental|Arm A|synthetic

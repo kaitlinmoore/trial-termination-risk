@@ -1,0 +1,4 @@
+id|nct_id|name|removed
+1|NCT90000001|United States|
+2|NCT90000001|Canada|t
+3|NCT90000003|France|
