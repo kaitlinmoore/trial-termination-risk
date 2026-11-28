@@ -1,8 +1,9 @@
-# Cohort rule v1 (proposed; not yet approved).
-# Who is in the study population. Every later table is built on this rule, so a change
-# here means rebuilding downstream tables; log it in docs/changelog.md.
+# Cohort rule v1 (approved 2026-11-27).
+# Who is in the study population and how each trial is labeled. Every later table is
+# built on this rule, so a change here means rebuilding downstream tables; log it in
+# docs/changelog.md.
 version: cohort_v1
-status: proposed
+status: approved
 
 # Values are matched after canonicalization (upper case, spaces removed, so "Phase 2"
 # and "PHASE2" both become PHASE2). The raw AACT strings observed in the pinned snapshot
@@ -18,20 +19,43 @@ lead_sponsor_class: [INDUSTRY]
 # The window is keyed on registration (first-submitted) date, never start date.
 registration_date_field: study_first_submitted_date
 registered_on_or_after: "2008-01-01"
-# Upper bound comes from the resolvable window found in the data audit. Exclusive.
-# Left open here: the audit needs later years to show censoring, and the proposed
-# split (configs/split_v1.json) gives no band to trials registered after 2018.
-registered_before: null
-# Proposed bound from the audit (docs/data_audit.md, H2): resolved share is at least
-# 0.83 in every registration year through 2018 and falls to 0.78 in 2019. Informational
-# until approved; filter_cohort does not read it.
-proposed_registered_before: "2019-01-01"
+# Exclusive upper bound of the RQ1 window. From the data audit (docs/data_audit.md, H2):
+# the resolved share is at least 0.83 in every registration year through 2018 and falls
+# to 0.78 in 2019. It must equal the day after the split's last modeling band ends
+# (configs/split_v1.json); the cohort-table build checks this.
+# 2019 registrations pass the same filters but sit outside this window: the cohort table
+# carries them with role drift_dev (set in the split config), never as a modeling band.
+registered_before: "2019-01-01"
+
+# Status-to-label rule, applied to studies.overall_status after canonicalization
+# (upper case, non-alphanumerics to '_', 'UNKNOWN_STATUS' read as 'UNKNOWN').
+# Every status a cohort trial can have must appear exactly once below; the build fails on
+# any other value rather than guessing a label for it.
+labels:
+  positive: [TERMINATED]     # label 1
+  negative: [COMPLETED]      # label 0
+  # No RQ1 label. Each status maps to the exclusion_reason recorded in the cohort table.
+  # Withdrawn trials stay in the table because the termination-reason work uses them.
+  excluded:
+    WITHDRAWN: withdrawn
+    SUSPENDED: suspended
+    UNKNOWN: unknown
+    NOT_YET_RECRUITING: open
+    RECRUITING: open
+    ENROLLING_BY_INVITATION: open
+    ACTIVE_NOT_RECRUITING: open
+  # Sensitivity label: the same rule, except these statuses count as terminated (1).
+  # Unknown status means an open trial not verified for two years; treating it as
+  # terminated bounds how much the exclusion could matter.
+  sensitivity_as_terminated: [UNKNOWN]
 
 # Field provenance. In AACT, phase, study type and sponsor class are latest-record
 # values: a trial whose phase or sponsor class changed after registration is filtered
-# on what it says now. The audit measures how often that happens where history exists.
+# on what it says now. Their drift is measured on 2019 registrations against the
+# monthly-archive view; if it is material, the filter is revisited.
 field_source:
   study_type: latest_record
   phase: latest_record
   lead_sponsor_class: latest_record
   study_first_submitted_date: fixed_at_registration
+  overall_status: latest_record   # the label is the status as of the pinned snapshot

@@ -6,8 +6,8 @@ repo. Every column is read as text (`all_varchar`) and cast explicitly where nee
 type sniffing on multi-gigabyte files with free text is fragile, and explicit casts make
 the date handling visible.
 
-This is an exploratory reader for the data audit. The data layer proper, with a
-committed schema contract, comes later.
+The data audit and the cohort-table build (`cohort_table.py`) both read through here.
+The cohort table, not this reader, is the contract later steps rely on (`schema.py`).
 """
 
 from __future__ import annotations

@@ -11,10 +11,12 @@ Statuses are canonicalized first because AACT has spelled them both as
 
 from __future__ import annotations
 
-import re
 from datetime import date
 
 import pandas as pd
+
+# Shared with the data layer so the audit and the cohort table read statuses the same way.
+from trial_termination_risk.data.cohort import canonical_status
 
 # Status groups. "resolved" means the trial has an RQ1 label (completed or terminated).
 RESOLVED = {"COMPLETED", "TERMINATED"}
@@ -30,14 +32,6 @@ STATUS_GROUPS = {
 
 COVID_START = pd.Timestamp("2020-01-01")
 COVID_END = pd.Timestamp("2021-12-31")
-
-
-def canonical_status(value: object) -> str | None:
-    """'Active, not recruiting' -> 'ACTIVE_NOT_RECRUITING'; 'Unknown status' -> 'UNKNOWN'."""
-    if value is None or (isinstance(value, float) and pd.isna(value)):
-        return None
-    text = re.sub(r"[^A-Z0-9]+", "_", str(value).strip().upper()).strip("_")
-    return "UNKNOWN" if text == "UNKNOWN_STATUS" else (text or None)
 
 
 def add_audit_columns(cohort: pd.DataFrame) -> pd.DataFrame:

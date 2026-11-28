@@ -1,6 +1,6 @@
 {
   "version": "split_v1",
-  "status": "proposed",
+  "status": "approved",
   "key_field": "study_first_submitted_date",
   "snapshot_date": "2026-11-01",
   "cohort_config": "cohort_v1",
@@ -10,5 +10,12 @@
     "validation": {"first_year": 2015, "last_year": 2016},
     "heldout": {"first_year": 2017, "last_year": 2018}
   },
-  "note": "Registration years, both ends inclusive. Trials registered after 2018 get no band, so the split also sets the proposed upper bound of the resolvable window. Alternatives and the reasoning are in docs/data_audit.md."
+  "development": {
+    "role": "drift_dev",
+    "first_year": 2019,
+    "last_year": 2019,
+    "modeling_band": false,
+    "note": "Registrations passing the cohort filters but after the RQ1 window. Used for drift measurement (archive view against latest record) and pipeline development, so the held-out band stays untouched. Never trained on, selected on or scored as a modeling band."
+  },
+  "note": "Registration years, both ends inclusive. The three modeling bands cover the RQ1 window exactly (cohort_v1 registered_before 2019-01-01). Alternatives and the reasoning are in docs/data_audit.md."
 }
