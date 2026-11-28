@@ -1,0 +1,14 @@
+{
+  "version": "split_v1",
+  "status": "proposed",
+  "key_field": "study_first_submitted_date",
+  "snapshot_date": "2026-11-01",
+  "cohort_config": "cohort_v1",
+  "layout": "A",
+  "bands": {
+    "train": {"first_year": 2008, "last_year": 2014},
+    "validation": {"first_year": 2015, "last_year": 2016},
+    "heldout": {"first_year": 2017, "last_year": 2018}
+  },
+  "note": "Registration years, both ends inclusive. Trials registered after 2018 get no band, so the split also sets the proposed upper bound of the resolvable window. Alternatives and the reasoning are in docs/data_audit.md."
+}

@@ -1,0 +1,37 @@
+# Cohort rule v1 (proposed; not yet approved).
+# Who is in the study population. Every later table is built on this rule, so a change
+# here means rebuilding downstream tables; log it in docs/changelog.md.
+version: cohort_v1
+status: proposed
+
+# Values are matched after canonicalization (upper case, spaces removed, so "Phase 2"
+# and "PHASE2" both become PHASE2). The raw AACT strings observed in the pinned snapshot
+# are listed in docs/data_audit.md.
+# Exact strings in the 2026-11-01 snapshot: studies.study_type 'INTERVENTIONAL';
+# studies.phase 'PHASE2', 'PHASE2/PHASE3', 'PHASE3' (excluded: 'PHASE1/PHASE2',
+# 'EARLY_PHASE1', 'PHASE1', 'PHASE4', 'NA', missing); sponsors.agency_class 'INDUSTRY'
+# on the row with sponsors.lead_or_collaborator 'lead' (exactly one lead row per trial).
+study_type: [INTERVENTIONAL]
+phases: [PHASE2, PHASE2/PHASE3, PHASE3]
+lead_sponsor_class: [INDUSTRY]
+
+# The window is keyed on registration (first-submitted) date, never start date.
+registration_date_field: study_first_submitted_date
+registered_on_or_after: "2008-01-01"
+# Upper bound comes from the resolvable window found in the data audit. Exclusive.
+# Left open here: the audit needs later years to show censoring, and the proposed
+# split (configs/split_v1.json) gives no band to trials registered after 2018.
+registered_before: null
+# Proposed bound from the audit (docs/data_audit.md, H2): resolved share is at least
+# 0.83 in every registration year through 2018 and falls to 0.78 in 2019. Informational
+# until approved; filter_cohort does not read it.
+proposed_registered_before: "2019-01-01"
+
+# Field provenance. In AACT, phase, study type and sponsor class are latest-record
+# values: a trial whose phase or sponsor class changed after registration is filtered
+# on what it says now. The audit measures how often that happens where history exists.
+field_source:
+  study_type: latest_record
+  phase: latest_record
+  lead_sponsor_class: latest_record
+  study_first_submitted_date: fixed_at_registration

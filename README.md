@@ -2,4 +2,55 @@
 
 Predicting early termination of industry-sponsored Phase 2/3 clinical trials from information available at registration, using public ClinicalTrials.gov data.
 
-Portfolio project on public registry data. Work in progress; no results yet.
+Portfolio project on public registry data. Work in progress: everything below is exploratory, and there are no results yet.
+
+## Question
+
+For industry-sponsored interventional Phase 2 and 3 trials, how well can early termination be predicted from information available at registration, under a temporal held-out split, and how much better do the same models look when given the latest record instead (the leakage gap)? Secondary questions (proposed): whether LLM-extracted eligibility-criteria features are accurate enough to trust and add value, and what reasons trials give when they stop. Termination reasons are analysis output only, never predictive features.
+
+## Data sources
+
+Data is kept out of git. Code reads it from `DATA_DIR`, set in `.env` (see `.env.example`); `configs/data_sources.yaml` holds the full record.
+
+| Source | URL | Version | Access date | Terms |
+|---|---|---|---|---|
+| AACT flat-file snapshot (CTTI) | https://aact.ctti-clinicaltrials.org | Monthly archive of 2026-11-01 (`20261101_export_ctgov.zip`, 49 tables, SHA-256 in `configs/data_sources.yaml`) | 2026-11-25 | Pending confirmation |
+| ClinicalTrials.gov API v2 (U.S. National Library of Medicine) | https://clinicaltrials.gov/api/v2 | 2.0.5 | 2026-11-25 | Pending confirmation |
+| ClinicalTrials.gov record history | https://clinicaltrials.gov | not used: the history endpoints refuse scripted clients (see `docs/data_audit.md`) | 2026-11-27 | Pending confirmation |
+
+## Setup
+
+Requires [uv](https://docs.astral.sh/uv/). Python 3.11 is installed by uv if missing.
+
+```bash
+git clone https://github.com/kaitlinmoore/trial-termination-risk.git
+cd trial-termination-risk
+uv sync
+cp .env.example .env    # then set DATA_DIR to a folder outside the repo
+uv run pytest
+```
+
+Download the AACT flat-file archive (free account) from the AACT downloads page, and extract it to `DATA_DIR/aact/20261101/` beside the zip.
+
+## How to run
+
+```bash
+# Data audit: aggregate tables into docs/data_audit_tables.md, cohort ids into DATA_DIR/derived/
+uv run python -m trial_termination_risk.audit.run_audit --snapshot 2026-11-01
+```
+
+## Results
+
+None yet.
+
+## Methodology
+
+See [docs/methodology.md](docs/methodology.md), the [data audit](docs/data_audit.md) and the [changelog](docs/changelog.md).
+
+## Limitations and scope
+
+Public registry data only. AACT holds the latest version of each record, so record history is needed for registration-time features, and no history source has been adopted yet. Recent registrations are censored. See the data audit.
+
+## AI assistance
+
+Code, documentation and the data audit were written with AI assistance (Claude). Deterministic logic is covered by tests on synthetic fixtures. Audit figures are produced by the committed code from the pinned snapshot.
