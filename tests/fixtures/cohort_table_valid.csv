@@ -1,0 +1,11 @@
+nct_id,study_first_submitted_date,registration_year,study_first_posted_date,role,overall_status,label,label_unknown_as_terminated,exclusion_reason,rq1_eligible,phase,lead_sponsor_class,lead_sponsor_name,snapshot_date,cohort_version,split_version
+NCT90100001,2008-01-01,2008,2008-01-04,train,COMPLETED,0,0,,true,PHASE2,INDUSTRY,Example Pharma A,2026-11-01,cohort_v1,split_v1
+NCT90100002,2012-06-15,2012,2012-06-20,train,TERMINATED,1,1,,true,PHASE3,INDUSTRY,Example Pharma B,2026-11-01,cohort_v1,split_v1
+NCT90100003,2014-12-31,2014,2015-01-06,train,WITHDRAWN,,,withdrawn,false,PHASE2/PHASE3,INDUSTRY,Example Pharma A,2026-11-01,cohort_v1,split_v1
+NCT90100004,2015-01-01,2015,2015-01-09,validation,UNKNOWN,,1,unknown,false,PHASE2,INDUSTRY,Example Biotech C,2026-11-01,cohort_v1,split_v1
+NCT90100005,2016-07-01,2016,2016-07-01,validation,COMPLETED,0,0,,true,PHASE3,INDUSTRY,Example Biotech C,2026-11-01,cohort_v1,split_v1
+NCT90100006,2017-01-01,2017,2017-01-11,heldout,SUSPENDED,,,suspended,false,PHASE2,INDUSTRY,Example Pharma B,2026-11-01,cohort_v1,split_v1
+NCT90100007,2018-03-03,2018,2018-03-08,heldout,TERMINATED,1,1,,true,PHASE3,INDUSTRY,Example Pharma A,2026-11-01,cohort_v1,split_v1
+NCT90100008,2018-12-31,2018,2019-01-03,heldout,RECRUITING,,,open,false,PHASE2,INDUSTRY,Example Pharma D,2026-11-01,cohort_v1,split_v1
+NCT90100009,2019-01-01,2019,2019-01-07,drift_dev,COMPLETED,0,0,,false,PHASE3,INDUSTRY,Example Pharma D,2026-11-01,cohort_v1,split_v1
+NCT90100010,2019-12-31,2019,2020-01-06,drift_dev,ACTIVE_NOT_RECRUITING,,,open,false,PHASE2/PHASE3,INDUSTRY,Example Biotech C,2026-11-01,cohort_v1,split_v1

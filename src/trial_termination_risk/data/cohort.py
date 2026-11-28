@@ -1,4 +1,4 @@
-"""Cohort rule: which ClinicalTrials.gov records are in the study population.
+"""Cohort rule: which ClinicalTrials.gov records are in the study population, and their labels.
 
 The rule lives in `configs/cohort_v*.yaml`; this module only applies it. Keeping the
 values in config means a change to the population is a visible, logged config change
@@ -23,8 +23,79 @@ from trial_termination_risk.paths import CONFIG_DIR
 
 
 @dataclass(frozen=True)
+class LabelRule:
+    """Status-to-label rule: which canonical statuses are 1, 0, or excluded and why.
+
+    `excluded` maps each unlabeled status to its exclusion reason (withdrawn, suspended,
+    unknown, open). `sensitivity_as_terminated` lists excluded statuses that the
+    sensitivity label counts as terminated. A status in none of these is not covered by
+    the rule; callers treat that as an error rather than guess a label.
+    """
+
+    positive: frozenset[str]
+    negative: frozenset[str]
+    excluded: dict[str, str]
+    sensitivity_as_terminated: frozenset[str]
+
+    @property
+    def known_statuses(self) -> frozenset[str]:
+        return self.positive | self.negative | frozenset(self.excluded)
+
+    @property
+    def exclusion_reasons(self) -> frozenset[str]:
+        return frozenset(self.excluded.values())
+
+    def label(self, status: str | None) -> int | None:
+        """1, 0, or None (excluded). Raises KeyError for a status the rule doesn't cover."""
+        if status in self.positive:
+            return 1
+        if status in self.negative:
+            return 0
+        if status in self.excluded:
+            return None
+        raise KeyError(f"status {status!r} is not covered by the label rule")
+
+    def sensitivity_label(self, status: str | None) -> int | None:
+        """The label, except statuses in `sensitivity_as_terminated` count as 1."""
+        if status in self.sensitivity_as_terminated:
+            return 1
+        return self.label(status)
+
+    def exclusion_reason(self, status: str | None) -> str | None:
+        """Why a trial has no label (None when it has one). KeyError if not covered."""
+        if status in self.positive or status in self.negative:
+            return None
+        if status in self.excluded:
+            return self.excluded[status]
+        raise KeyError(f"status {status!r} is not covered by the label rule")
+
+
+def parse_label_rule(raw: dict) -> LabelRule:
+    """Build a LabelRule from the config's `labels` block, checking it is unambiguous.
+
+    Each status may appear in only one of positive, negative and excluded, and the
+    sensitivity statuses must be excluded ones (relabeling a labeled status would not be
+    a sensitivity analysis of the exclusion).
+    """
+    positive = frozenset(canonical_status(v) for v in raw["positive"])
+    negative = frozenset(canonical_status(v) for v in raw["negative"])
+    excluded = {canonical_status(k): str(v) for k, v in raw["excluded"].items()}
+    sensitivity = frozenset(canonical_status(v) for v in raw.get("sensitivity_as_terminated", []))
+    groups = [positive, negative, frozenset(excluded)]
+    if sum(len(g) for g in groups) != len(frozenset().union(*groups)):
+        raise ValueError("a status appears in more than one of positive, negative, excluded")
+    if not sensitivity <= frozenset(excluded):
+        raise ValueError("sensitivity_as_terminated must list excluded statuses only")
+    return LabelRule(positive, negative, excluded, sensitivity)
+
+
+@dataclass(frozen=True)
 class CohortConfig:
-    """Parsed cohort rule. Dates are inclusive lower bound and exclusive upper bound."""
+    """Parsed cohort rule. Dates are inclusive lower bound and exclusive upper bound.
+
+    `labels` is None only for configs that define a population without labels (test
+    fixtures); the cohort-table build requires it.
+    """
 
     version: str
     study_types: frozenset[str]
@@ -33,6 +104,8 @@ class CohortConfig:
     registration_date_field: str
     registered_on_or_after: date
     registered_before: date | None
+    status: str = "unknown"
+    labels: LabelRule | None = None
 
 
 def load_cohort_config(path: Path | None = None) -> CohortConfig:
@@ -48,6 +121,8 @@ def load_cohort_config(path: Path | None = None) -> CohortConfig:
         registration_date_field=raw["registration_date_field"],
         registered_on_or_after=date.fromisoformat(str(raw["registered_on_or_after"])),
         registered_before=date.fromisoformat(str(upper)) if upper else None,
+        status=str(raw.get("status", "unknown")),
+        labels=parse_label_rule(raw["labels"]) if raw.get("labels") else None,
     )
 
 
@@ -57,6 +132,18 @@ def canonical(value: object) -> str | None:
         return None
     text = str(value).strip().upper()
     return text or None
+
+
+def canonical_status(value: object) -> str | None:
+    """'Active, not recruiting' -> 'ACTIVE_NOT_RECRUITING'; 'Unknown status' -> 'UNKNOWN'.
+
+    AACT has spelled statuses both ways across releases, so labels are assigned on this
+    canonical form.
+    """
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    text = re.sub(r"[^A-Z0-9]+", "_", str(value).strip().upper()).strip("_")
+    return "UNKNOWN" if text == "UNKNOWN_STATUS" else (text or None)
 
 
 def canonical_phase(value: object) -> str | None:

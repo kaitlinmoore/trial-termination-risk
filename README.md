@@ -37,7 +37,14 @@ Download the AACT flat-file archive (free account) from the AACT downloads page,
 ```bash
 # Data audit: aggregate tables into docs/data_audit_tables.md, cohort ids into DATA_DIR/derived/
 uv run python -m trial_termination_risk.audit.run_audit --snapshot 2026-11-01
+
+# Cohort table: one row per cohort trial (registered 2008-2019) with role, labels and
+# RQ1 eligibility, checked against the schema contract, written to
+# DATA_DIR/derived/cohort_table_v1_20261101.parquet. Prints counts by role and status.
+uv run python -m trial_termination_risk.data.cohort_table
 ```
+
+The cohort rule, labels and split are approved and described in [docs/methodology.md](docs/methodology.md). The table's columns and invariants are defined in `src/trial_termination_risk/data/schema.py`; nothing is written if the table breaks them. Tests that need the built table are skipped when it is absent.
 
 ## Results
 

@@ -14,6 +14,7 @@ lengths, value spellings). No table crosses a candidate feature with the label.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import re
 from datetime import date
 
@@ -75,7 +76,9 @@ def value_counts_sql(con, table: str, column: str, where: str = "TRUE") -> pd.Da
 def run(snapshot: str) -> str:
     snap_date = date.fromisoformat(snapshot)
     con = aact.connect(aact.snapshot_path(snapshot))
-    config = load_cohort_config()
+    # The audit drops the cohort's upper bound on purpose: later registration years are
+    # what show the censoring that set the bound. Everything else in the rule applies.
+    config = dataclasses.replace(load_cohort_config(), registered_before=None)
     candidates = aact.cohort_candidates(con)
     cohort = metrics.add_audit_columns(filter_cohort(candidates, config))
     out: list[str] = [

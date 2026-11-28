@@ -3,8 +3,23 @@
   "status": "test",
   "key_field": "study_first_submitted_date",
   "bands": {
-    "train": {"first_year": 2008, "last_year": 2014},
-    "validation": {"first_year": 2015, "last_year": 2016},
-    "heldout": {"first_year": 2017, "last_year": 2018}
+    "train": {
+      "first_year": 2008,
+      "last_year": 2014
+    },
+    "validation": {
+      "first_year": 2015,
+      "last_year": 2016
+    },
+    "heldout": {
+      "first_year": 2017,
+      "last_year": 2018
+    }
+  },
+  "development": {
+    "role": "drift_dev",
+    "first_year": 2019,
+    "last_year": 2019,
+    "modeling_band": false
   }
 }

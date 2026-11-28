@@ -1,4 +1,4 @@
-"""Cohort filter tests on synthetic rows: phase spellings, sponsor class, date bounds."""
+"""Cohort rule tests on synthetic rows: phase spellings, sponsor class, date bounds, labels."""
 
 from pathlib import Path
 
@@ -7,8 +7,10 @@ import pytest
 
 from trial_termination_risk.data.cohort import (
     canonical_phase,
+    canonical_status,
     filter_cohort,
     load_cohort_config,
+    parse_label_rule,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -48,16 +50,74 @@ def test_filter_matches_expected_rows(candidates):
     assert set(kept["nct_id"]) == expected
 
 
-def test_project_config_loads_and_has_open_upper_bound():
+def test_project_config_loads_approved_and_bounded():
     config = load_cohort_config()
     assert config.version == "cohort_v1"
+    assert config.status == "approved"
     assert config.registration_date_field == "study_first_submitted_date"
     assert config.phases == {"PHASE2", "PHASE2/PHASE3", "PHASE3"}
     assert config.lead_sponsor_classes == {"INDUSTRY"}
+    assert str(config.registered_before) == "2019-01-01"
 
 
-def test_open_upper_bound_keeps_late_registrations(candidates):
-    config = load_cohort_config()  # registered_before is null in cohort_v1
-    kept = filter_cohort(candidates, config)
-    assert "NCT90000012" in set(kept["nct_id"])  # 2020 registration, excluded only when bounded
-    assert "NCT90000004" not in set(kept["nct_id"])
+def test_project_upper_bound_drops_2019_and_later(candidates):
+    kept = set(filter_cohort(candidates, load_cohort_config())["nct_id"])
+    assert "NCT90000012" not in kept  # 2020 registration
+    assert "NCT90000004" not in kept
+
+
+def test_project_label_rule():
+    rule = load_cohort_config().labels
+    assert rule.positive == {"TERMINATED"} and rule.negative == {"COMPLETED"}
+    assert rule.excluded == {
+        "WITHDRAWN": "withdrawn",
+        "SUSPENDED": "suspended",
+        "UNKNOWN": "unknown",
+        "NOT_YET_RECRUITING": "open",
+        "RECRUITING": "open",
+        "ENROLLING_BY_INVITATION": "open",
+        "ACTIVE_NOT_RECRUITING": "open",
+    }
+    assert rule.sensitivity_as_terminated == {"UNKNOWN"}
+
+
+@pytest.mark.parametrize(
+    ("raw_status", "label", "sensitivity", "reason"),
+    [
+        ("Terminated", 1, 1, None),
+        ("COMPLETED", 0, 0, None),
+        ("Withdrawn", None, None, "withdrawn"),
+        ("SUSPENDED", None, None, "suspended"),
+        ("Unknown status", None, 1, "unknown"),  # sensitivity counts unknown as terminated
+        ("Active, not recruiting", None, None, "open"),
+        ("RECRUITING", None, None, "open"),
+    ],
+)
+def test_label_rule_per_status(raw_status, label, sensitivity, reason):
+    rule = load_cohort_config().labels
+    status = canonical_status(raw_status)
+    assert rule.label(status) == label
+    assert rule.sensitivity_label(status) == sensitivity
+    assert rule.exclusion_reason(status) == reason
+
+
+@pytest.mark.parametrize("status", ["AVAILABLE", "WITHHELD", None])
+def test_status_outside_rule_raises(status):
+    # A new AACT status must stop the build, not quietly get a label or no label.
+    rule = load_cohort_config().labels
+    with pytest.raises(KeyError):
+        rule.label(status)
+    with pytest.raises(KeyError):
+        rule.exclusion_reason(status)
+
+
+def test_label_rule_rejects_status_in_two_groups():
+    with pytest.raises(ValueError, match="more than one"):
+        parse_label_rule({"positive": ["TERMINATED"], "negative": ["TERMINATED"], "excluded": {}})
+
+
+def test_label_rule_rejects_sensitivity_on_labeled_status():
+    raw = {"positive": ["TERMINATED"], "negative": ["COMPLETED"], "excluded": {"UNKNOWN": "unknown"},
+           "sensitivity_as_terminated": ["COMPLETED"]}
+    with pytest.raises(ValueError, match="excluded statuses only"):
+        parse_label_rule(raw)
