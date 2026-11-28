@@ -47,10 +47,16 @@ def snapshot_path(snapshot_date: str) -> Path:
     return aact_dir(snapshot_date)
 
 
-def connect(snapshot_dir: Path, tables: list[str] | None = None) -> duckdb.DuckDBPyConnection:
+def connect(
+    snapshot_dir: Path, tables: list[str] | None = None, check_columns: bool = True
+) -> duckdb.DuckDBPyConnection:
     """Open an in-memory DuckDB connection with one view per AACT table file.
 
     `tables` defaults to every `*.txt` file in the folder. Views read the files lazily.
+    `check_columns` checks REQUIRED_COLUMNS, which describe the pinned snapshot's layout.
+    Older monthly archives use other column names (`first_received_date` for
+    `study_first_submitted_date`, for example), so the archive reader turns the check
+    off and applies its own column mapping (`archives/mapping.py`) instead.
     """
     if not snapshot_dir.is_dir():
         raise FileNotFoundError(f"AACT snapshot folder not found: {snapshot_dir}")
@@ -63,7 +69,8 @@ def connect(snapshot_dir: Path, tables: list[str] | None = None) -> duckdb.DuckD
                 '{path}', delim='|', header=true, quote='"', escape='"',
                 all_varchar=true, strict_mode=false)"""
         )
-    _check_columns(con, [n for n in names if n in REQUIRED_COLUMNS])
+    if check_columns:
+        _check_columns(con, [n for n in names if n in REQUIRED_COLUMNS])
     return con
 
 

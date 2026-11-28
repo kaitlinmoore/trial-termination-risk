@@ -1,0 +1,4 @@
+id|nct_id|sampling_method|gender|minimum_age|maximum_age|healthy_volunteers|population|criteria|gender_description|gender_based
+1|NCT90000001||All|18 Years|N/A|No||Synthetic criteria one.||
+2|NCT90000002||Female|18 Years|65 Years|Accepts Healthy Volunteers||Synthetic criteria two.||
+3|NCT90000003||All|N/A|N/A|No||Synthetic criteria three.||

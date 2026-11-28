@@ -1,0 +1,5 @@
+id|nct_id|agency_class|lead_or_collaborator|name
+1|NCT90000001|Industry|lead|Example Pharma
+2|NCT90000001|U.S. Fed|collaborator|Example Agency
+3|NCT90000002|Industry|lead|Other Pharma
+4|NCT90000003|Industry|lead|Third Pharma

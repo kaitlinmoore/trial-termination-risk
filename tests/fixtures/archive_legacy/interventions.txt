@@ -1,0 +1,5 @@
+id|nct_id|intervention_type|name|description
+1|NCT90000001|Drug|Drug A|synthetic
+2|NCT90000001|Drug|Placebo|synthetic
+3|NCT90000002|Biological|Bio B|synthetic
+4|NCT90000003|Dietary Supplement|Supp C|synthetic

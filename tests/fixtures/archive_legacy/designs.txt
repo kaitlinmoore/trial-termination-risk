@@ -1,0 +1,4 @@
+id|nct_id|allocation|intervention_model|observational_model|primary_purpose|time_perspective|masking|masking_description|intervention_model_description|subject_masked|caregiver_masked|investigator_masked|outcomes_assessor_masked
+1|NCT90000001|Randomized|Parallel Assignment||Treatment||Double Blind|||t|t|t|t
+2|NCT90000002|Non-Randomized|Single Group Assignment||Supportive Care||Participant, Investigator|||t||t|
+3|NCT90000003||Single Group Assignment||Treatment||Open Label|||||||
