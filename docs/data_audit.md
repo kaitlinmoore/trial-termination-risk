@@ -1,6 +1,6 @@
 # Data audit
 
-Since this audit was written, cohort_v1 and split_v1 have been approved (2026-11-27); see [methodology.md](methodology.md). The "proposed" wording below is kept as it stood when the audit fed those decisions.
+Since this audit was written, cohort_v1 and split_v1 have been approved (2026-11-27) and applied to the configs (2026-11-28); see [methodology.md](methodology.md). The "proposed" wording below is kept as it stood when the audit fed those decisions.
 
 Exploratory. Snapshot: AACT monthly archive of 2026-11-01. Cohort rule: `configs/cohort_v1.yaml` (proposed), applied with no upper bound so later years can show censoring. Every number here is an aggregate count, share or length; no free text was read and no candidate feature was crossed with the label.
 
