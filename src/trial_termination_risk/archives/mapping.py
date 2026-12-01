@@ -17,6 +17,20 @@ Rules:
 - The mapping is an instrument: a change here changes the archive view. Bump
   MAPPING_VERSION and log it in docs/changelog.md.
 
+Versions:
+- archive_mapping_v1: renames, value maps, masking, month-only dates.
+- archive_mapping_v2: allocation NULL becomes `NA` when the intervention model is
+  SINGLE_GROUP (old archives leave allocation empty for single-group designs, where
+  the pinned snapshot says `NA`). Strict mapping also covers dates: a non-empty date
+  that does not parse, or a month-year text in neither known form, stops extraction
+  instead of becoming a silent NULL.
+- archive_mapping_v3: two spellings found in archives from 2017-09-06 on. Masking as a
+  Title Case count ("None", "Single", "Double", "Triple", "Quadruple") maps to the
+  canonical count; and allocation "N/A" (from 2020-06-01) maps to `NA`. Evidence in
+  docs/archive_vocabulary.md and the changelog: where role flags are set the level
+  always equals their count, and on pre-2017 registrations the mapped masking agrees
+  with the pinned value for 98.9-99.5% of trials.
+
 The canonical vocabularies below are the values observed in the pinned snapshot
 (docs/archive_compatibility.md lists both sides with counts).
 """
@@ -29,7 +43,7 @@ import pandas as pd
 
 from trial_termination_risk.data.cohort import canonical_status
 
-MAPPING_VERSION = "archive_mapping_v1"
+MAPPING_VERSION = "archive_mapping_v3"
 
 # Column renames, applied only when the old name is present and the new one is not.
 # first_received_date equals study_first_submitted_date for every trial in both the
@@ -125,7 +139,8 @@ LEGACY: dict[tuple[str, str], dict[str, str | None]] = {
     ("sponsors", "lead_or_collaborator"): {},
     # 'Random Sample' (observational designs only) has no canonical counterpart; it is
     # left unmapped on purpose so that it stops extraction if it ever reaches a cohort trial.
-    ("designs", "allocation"): {"Randomized": "RANDOMIZED", "Non-Randomized": "NON_RANDOMIZED"},
+    # 'N/A' is how archives from 2020-06-01 write a single-group design's allocation (v3).
+    ("designs", "allocation"): {"Randomized": "RANDOMIZED", "Non-Randomized": "NON_RANDOMIZED", "N/A": "NA"},
     ("designs", "masking"): {},  # derived by canonical_masking, not by lookup
     ("designs", "primary_purpose"): {
         "Treatment": "TREATMENT",
@@ -178,12 +193,14 @@ LEGACY: dict[tuple[str, str], dict[str, str | None]] = {
 # Masking. The pinned snapshot records masking as the number of masked roles (NONE,
 # SINGLE ... QUADRUPLE), and the four *_masked flags say which roles. The 2017 archive
 # mixes the old wording ("Open Label", "Double Blind") with the new one (a list of the
-# masked roles), and carries the flags for most masked designs.
+# masked roles), and carries the flags for most masked designs. From 2017-09-06 archives
+# write the count itself in Title Case ("Double"), and "None" for no masking (v3).
 MASKED_ROLE_FLAGS = ("subject_masked", "caregiver_masked", "investigator_masked", "outcomes_assessor_masked")
 _ROLE_NAMES = {"Participant", "Care Provider", "Investigator", "Outcomes Assessor"}
 _BY_COUNT = {0: "NONE", 1: "SINGLE", 2: "DOUBLE", 3: "TRIPLE", 4: "QUADRUPLE"}
 _UNMASKED = {"Open Label", "No masking", "None (Open Label)"}
 _OLD_BLIND = {"Single Blind": "SINGLE", "Double Blind": "DOUBLE", "Double-Blind": "DOUBLE"}
+_TITLE_COUNT = {"None": "NONE", "Single": "SINGLE", "Double": "DOUBLE", "Triple": "TRIPLE", "Quadruple": "QUADRUPLE"}
 
 
 def canonical_masking(raw: object, flags_true: int) -> str | None:
@@ -191,6 +208,8 @@ def canonical_masking(raw: object, flags_true: int) -> str | None:
 
     - Already canonical: unchanged.
     - "Open Label" or "No masking": NONE.
+    - The count in Title Case ("None", "Double"), as written from 2017-09-06 (v3): that
+      count, also when no role flag is set (about 6,000 "Double" records per archive have none).
     - A list of masked roles ("Participant, Investigator"): by the number of roles.
     - Old wording ("Double Blind", "Single Blind"): by the number of true role flags
       when any flag is set, otherwise the wording's own level (DOUBLE or SINGLE). That
@@ -206,6 +225,8 @@ def canonical_masking(raw: object, flags_true: int) -> str | None:
         return text
     if text in _UNMASKED:
         return "NONE"
+    if text in _TITLE_COUNT:
+        return _TITLE_COUNT[text]
     roles = [r.strip() for r in text.split(",")]
     if all(r in _ROLE_NAMES for r in roles) and len(set(roles)) == len(roles):
         return _BY_COUNT[len(roles)]
@@ -245,7 +266,11 @@ DATE_PRECISION_COLUMNS = {
     "primary_completion_date": "primary_completion_month_year",
     "completion_date": "completion_month_year",
 }
-_MONTH_ONLY = re.compile(r"^(?:[A-Za-z]+ \d{4}|\d{4}-\d{2})$")
+_MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
+_MONTH_ONLY = re.compile(rf"^(?:(?:{_MONTHS}) \d{{4}}|\d{{4}}-\d{{2}})$")
+# Full dates in *_month_year: "February 14, 2017" in old archives, "2017-02-14" in current ones.
+_FULL_DATE = re.compile(rf"^(?:(?:{_MONTHS}) \d{{1,2}}, \d{{4}}|\d{{4}}-\d{{2}}-\d{{2}})$")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def is_month_only(month_year: pd.Series) -> pd.Series:
@@ -259,6 +284,38 @@ def canonical_dates(date: pd.Series, month_year: pd.Series) -> pd.Series:
     month_only = is_month_only(month_year)
     month_end = parsed + pd.offsets.MonthEnd(0)
     return parsed.where(~month_only, month_end)
+
+
+def unparseable_dates(date: pd.Series, month_year: pd.Series | None) -> list[str]:
+    """Raw date or month-year values in no known form (empty list if all are known).
+
+    Dates must be ISO (every archive checked so far writes them so); month-year text
+    must be month-only or a full date in one of the two spellings above. Anything else
+    would be coerced to NULL, so strict mapping treats it as unmapped.
+    """
+    bad: set[str] = set()
+    d = date.astype("string").str.strip()
+    d = d[d.notna() & (d != "")]
+    bad |= set(d[~d.str.fullmatch(_ISO_DATE) | pd.to_datetime(d, errors="coerce").isna()])
+    if month_year is not None:
+        m = month_year.astype("string").str.strip()
+        m = m[m.notna() & (m != "")]
+        bad |= set(m[~(m.str.fullmatch(_MONTH_ONLY) | m.str.fullmatch(_FULL_DATE))])
+    return sorted(bad)
+
+
+SINGLE_GROUP = "SINGLE_GROUP"
+
+
+def allocation_for_single_group(allocation: pd.Series, intervention_model: pd.Series) -> pd.Series:
+    """Allocation with NULL set to `NA` where the (canonical) intervention model is single-group.
+
+    A single-group design has nothing to allocate between. The pinned snapshot records
+    that as `NA`; the 2017 archives leave the field empty. Only NULLs change: a stated
+    allocation on a single-group design (which happens) is kept as written.
+    """
+    fill = allocation.isna() & (intervention_model.astype("string") == SINGLE_GROUP).fillna(False)
+    return allocation.astype("string").mask(fill, "NA")
 
 
 class UnmappedValues(ValueError):
@@ -287,8 +344,9 @@ def map_table(table: str, df: pd.DataFrame, strict: bool = True) -> tuple[pd.Dat
     Returns the mapped frame and a dict of unmapped raw values per (table, column).
     With `strict`, any unmapped value raises UnmappedValues; otherwise unmapped values
     become NULL and are reported. Columns without a value map are passed through.
-    In `studies`, month-only dates are moved to month end, and a boolean
-    `<date>_month_only` column records which dates were month-only.
+    In `designs`, a NULL allocation on a single-group design becomes `NA` (v2). In
+    `studies`, dates in no known form are unmapped (v2), month-only dates are moved to
+    month end, and a boolean `<date>_month_only` column records which dates were month-only.
     """
     out = df.copy()
     renames = {old: new for old, new in COLUMN_RENAMES.get(table, {}).items() if old in out and new not in out}
@@ -302,6 +360,9 @@ def map_table(table: str, df: pd.DataFrame, strict: bool = True) -> tuple[pd.Dat
         out[column], bad = _mapped_column([map_value(table, column, v) for v in raw], raw.index)
         if bad.any():
             unmapped[(table, column)] = sorted(raw[bad].astype(str).unique())
+
+    if table == "designs" and "allocation" in out and "intervention_model" in out:
+        out["allocation"] = allocation_for_single_group(out["allocation"], out["intervention_model"])
 
     if table == "designs" and "masking" in out:
         flags = sum(
@@ -318,6 +379,12 @@ def map_table(table: str, df: pd.DataFrame, strict: bool = True) -> tuple[pd.Dat
             unmapped[("designs", "masking")] = sorted(raw[bad].astype(str).unique())
 
     if table == "studies":
+        for date_col in ("study_first_submitted_date", *DATE_PRECISION_COLUMNS):
+            if date_col in out:
+                my_col = DATE_PRECISION_COLUMNS.get(date_col)
+                bad_dates = unparseable_dates(out[date_col], out.get(my_col))
+                if bad_dates:
+                    unmapped[(table, date_col)] = bad_dates
         for date_col, my_col in DATE_PRECISION_COLUMNS.items():
             if date_col in out and my_col in out:
                 out[f"{date_col}_month_only"] = is_month_only(out[my_col]) & out[date_col].notna()

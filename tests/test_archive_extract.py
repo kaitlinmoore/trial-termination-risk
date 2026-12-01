@@ -4,15 +4,21 @@ The fixture uses the 2017-02-18 archive's layout: `first_received_date` instead 
 `study_first_submitted_date`, Title Case values, month-only dates on the 1st, masking
 as old wording or a role list, and no `is_fda_regulated_device` column. Checks the row
 filter, the column selection, renames and value mapping through the mapping, and the
-fixed layout (a missing column is written as NULL and reported).
+fixed layout (a missing column is written as NULL and reported). Then the incremental
+runner on a synthetic zip: skip when current, re-extract when the mapping or the trial
+set changes, stop on an unmapped value without touching an earlier extraction, and
+leave nothing behind but the zip (unchanged) and the extraction.
 """
 
+import hashlib
+import json
+import zipfile
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from trial_termination_risk.archives import extract, mapping
+from trial_termination_risk.archives import extract, mapping, unpack
 
 FIXTURE = Path(__file__).parent / "fixtures" / "archive_legacy"
 WANTED = ["NCT90000001", "NCT90000002"]
@@ -86,3 +92,127 @@ def test_select_columns_reads_old_names():
     read, missing = extract.select_columns("studies", ["nct_id", "first_received_date", "phase", "start_month_year"])
     assert "first_received_date" in read and "start_month_year" in read
     assert "study_first_submitted_date" not in missing and "enrollment" in missing
+
+
+# --- The incremental runner (run_archive) on a synthetic zip --------------------------
+
+DATE = "2017-02-18"
+
+
+def _make_zip(folder: Path, edit: dict[str, tuple[str, str]] | None = None) -> Path:
+    """A zip of the fixture tables in `folder`, optionally with one text replacement per table."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "20170218_pipe-delimited-export.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        for p in sorted(FIXTURE.glob("*.txt")):
+            text = p.read_text(encoding="utf-8")
+            if edit and p.stem in edit:
+                text = text.replace(*edit[p.stem])
+            zf.writestr(p.name, text)
+        zf.writestr("keywords.txt", "id|nct_id|name\n")  # a table the view does not need
+    return path
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@pytest.fixture
+def archive_root(tmp_path, monkeypatch):
+    """Point the extraction at tmp_path/archives/<YYYYMMDD>/."""
+    root = tmp_path / "archives"
+    monkeypatch.setattr(extract, "archive_dir", lambda d: root / d.replace("-", ""))
+    return root
+
+
+def test_run_archive_is_incremental_and_cleans_up(archive_root):
+    folder = archive_root / "20170218"
+    zpath = _make_zip(folder)
+    before = _digest(zpath)
+    first = extract.run_archive(DATE, WANTED)
+    assert first["status"] == "extracted"
+    stats = json.loads((folder / "extracted" / extract.STATS_FILE).read_text(encoding="utf-8"))
+    assert stats["status"] == "ok" and stats["mapping_version"] == mapping.MAPPING_VERSION
+    assert stats["trial_set_sha256"] == extract.trial_set_digest(WANTED)
+    # Only the zip and the extraction remain: no unpacked text, staging or temp folder.
+    assert sorted(p.name for p in folder.iterdir()) == [zpath.name, "extracted"]
+    assert sorted(p.name for p in (folder / "extracted").iterdir()) == sorted(extract.output_files())
+    assert _digest(zpath) == before  # the zip is never modified
+
+    mtimes = {p.name: p.stat().st_mtime_ns for p in (folder / "extracted").iterdir()}
+    assert extract.run_archive(DATE, WANTED)["status"] == "skipped"  # same mapping, same trials
+    assert {p.name: p.stat().st_mtime_ns for p in (folder / "extracted").iterdir()} == mtimes
+    assert extract.run_archive(DATE, list(reversed(WANTED)))["status"] == "skipped"  # order does not matter
+
+    assert extract.run_archive(DATE, [*WANTED, "NCT90000003"])["status"] == "extracted"  # trial set changed
+    assert extract.run_archive(DATE, WANTED, force=True)["status"] == "extracted"
+
+
+def test_old_mapping_version_is_re_extracted(archive_root):
+    folder = archive_root / "20170218"
+    _make_zip(folder)
+    extract.run_archive(DATE, WANTED)
+    stats_path = folder / "extracted" / extract.STATS_FILE
+    stats = json.loads(stats_path.read_text(encoding="utf-8"))
+    stats_path.write_text(json.dumps({**stats, "mapping_version": "archive_mapping_v1"}), encoding="utf-8")
+    assert not extract.is_current(folder, WANTED)
+    assert extract.run_archive(DATE, WANTED)["status"] == "extracted"
+
+
+def test_unmapped_value_stops_the_archive_and_keeps_the_earlier_extraction(archive_root):
+    folder = archive_root / "20170218"
+    _make_zip(folder)
+    extract.run_archive(DATE, WANTED)
+    good = (folder / "extracted" / "studies.parquet").read_bytes()
+
+    (folder / "20170218_pipe-delimited-export.zip").unlink()
+    _make_zip(folder, {"designs": ("Non-Randomized", "Random Sample")})
+    result = extract.run_archive(DATE, WANTED, force=True)
+    assert result["status"] == "stopped"
+    stop = json.loads((folder / extract.STOPPED_FILE).read_text(encoding="utf-8"))
+    assert stop["unmapped"] == [{"table": "designs", "column": "allocation", "values": ["Random Sample"]}]
+    assert (folder / "extracted" / "studies.parquet").read_bytes() == good  # earlier extraction untouched
+    assert sorted(p.name for p in folder.iterdir()) == ["20170218_pipe-delimited-export.zip", "extract_stopped.json",
+                                                       "extracted"]
+
+    (folder / "20170218_pipe-delimited-export.zip").unlink()
+    _make_zip(folder)
+    assert extract.run_archive(DATE, WANTED, force=True)["status"] == "extracted"
+    assert not (folder / extract.STOPPED_FILE).exists()  # cleared by the next good run
+
+
+def test_stop_on_first_run_writes_no_extraction(archive_root):
+    folder = archive_root / "20170218"
+    _make_zip(folder, {"studies": ("Phase 2/Phase 3", "Phase Two/Three")})
+    assert extract.run_archive(DATE, WANTED)["status"] == "stopped"
+    assert not (folder / "extracted").exists()
+
+
+def test_non_numeric_count_stops_the_archive(archive_root):
+    folder = archive_root / "20170218"
+    _make_zip(folder, {"studies": ("|120|Anticipated|", "|about 120|Anticipated|")})
+    result = extract.run_archive(DATE, WANTED)
+    assert result["status"] == "stopped" and "enrollment" in result["detail"]
+
+
+def test_missing_zip_is_reported(archive_root):
+    (archive_root / "20170218").mkdir(parents=True)
+    assert extract.run_archive(DATE, WANTED)["status"] == "no_zip"
+
+
+def test_unpack_reads_only_top_level_table_members(tmp_path):
+    zpath = tmp_path / "a.zip"
+    with zipfile.ZipFile(zpath, "w") as zf:
+        zf.writestr("studies.txt", "nct_id\nNCT1\n")
+        zf.writestr("nested/sponsors.txt", "nct_id\nNCT1\n")
+        zf.writestr("../designs.txt", "nct_id\nNCT1\n")
+    with unpack.unpacked_tables(zpath, ["studies", "sponsors", "designs"], tmp_path) as folder:
+        assert sorted(p.name for p in folder.iterdir()) == ["studies.txt"]
+        assert folder.parent == tmp_path and folder.name.startswith(unpack.TMP_PREFIX)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.zip"]  # temp folder removed
+
+
+def test_single_group_null_allocation_is_extracted_as_na(tmp_path):
+    extract.extract_archive("2017-02-18", ["NCT90000003"], FIXTURE, tmp_path)
+    designs = pd.read_parquet(tmp_path / "designs.parquet")
+    assert designs["allocation"].tolist() == ["NA"]

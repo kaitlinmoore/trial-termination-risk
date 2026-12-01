@@ -125,3 +125,65 @@ def test_countries_removed_null_means_not_removed():
 def test_eligibility_age_na_is_null():
     out, _ = mapping.map_table("eligibilities", pd.DataFrame({"nct_id": ["A"], "minimum_age": ["N/A"], "maximum_age": ["65 Years"]}))
     assert pd.isna(out.loc[0, "minimum_age"]) and out.loc[0, "maximum_age"] == "65 Years"
+
+
+def test_mapping_version_is_v3():
+    assert mapping.MAPPING_VERSION == "archive_mapping_v3"
+
+
+def test_allocation_null_becomes_na_on_single_group_designs():
+    raw = pd.DataFrame({
+        "nct_id": ["A", "B", "C", "D", "E"],
+        "allocation": [None, None, "Non-Randomized", "Randomized", ""],
+        "intervention_model": ["Single Group Assignment", "Parallel Assignment", "Single Group Assignment",
+                               "SINGLE_GROUP", "SINGLE_GROUP"],
+        "masking": ["Open Label"] * 5,
+    })
+    out, unmapped = mapping.map_table("designs", raw, strict=True)
+    assert unmapped == {}
+    got = out.set_index("nct_id")["allocation"]
+    assert got["A"] == "NA"  # legacy single-group spelling, mapped first, then filled
+    assert pd.isna(got["B"])  # not single-group: left NULL
+    assert got["C"] == "NON_RANDOMIZED"  # a stated allocation is kept as written
+    assert got["D"] == "RANDOMIZED"
+    assert got["E"] == "NA"  # empty text is missing too
+
+
+def test_dates_in_unknown_forms_are_unmapped():
+    raw = pd.DataFrame({
+        "nct_id": ["A", "B", "C", "D"],
+        "start_date": ["2017-03-01", "03/01/2017", "2017-03-01", None],
+        "start_month_year": ["March 2017", "March 2017", "Spring 2017", None],
+        "study_first_submitted_date": ["2017-01-10", "2017-01-10", "2017-01-10", "2017-02-30"],
+    })
+    with pytest.raises(mapping.UnmappedValues) as err:
+        mapping.map_table("studies", raw, strict=True)
+    found = err.value.found
+    assert found[("studies", "start_date")] == ["03/01/2017", "Spring 2017"]
+    assert found[("studies", "study_first_submitted_date")] == ["2017-02-30"]  # ISO-shaped but not a date
+    ok = raw.iloc[[0, 3]].assign(study_first_submitted_date=["2017-01-10", "2017-01-12"])
+    out, _ = mapping.map_table("studies", ok, strict=True)
+    assert out["start_date"].iloc[0] == pd.Timestamp("2017-03-31")
+    assert mapping.unparseable_dates(pd.Series(["2017-02-14"]), pd.Series(["February 14, 2017"])) == []
+    assert mapping.unparseable_dates(pd.Series(["2017-02-14"]), pd.Series(["2017-02-14"])) == []
+
+
+@pytest.mark.parametrize(
+    ("raw", "flags", "want"),
+    [
+        ("None", 0, "NONE"),
+        ("Single", 1, "SINGLE"),
+        ("Double", 2, "DOUBLE"),
+        ("Double", 0, "DOUBLE"),  # no role flag set: the written count stands
+        ("Triple", 3, "TRIPLE"),
+        ("Quadruple", 4, "QUADRUPLE"),
+        ("None (Open Label)", 0, "NONE"),
+    ],
+)
+def test_title_case_masking_counts(raw, flags, want):
+    assert mapping.canonical_masking(raw, flags) == want
+
+
+def test_allocation_na_spelling_and_unknown_masking():
+    assert mapping.map_value("designs", "allocation", "N/A") == "NA"
+    assert mapping.canonical_masking("Quintuple", 0) is mapping.UNMAPPED
