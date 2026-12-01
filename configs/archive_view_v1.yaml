@@ -1,0 +1,17 @@
+# Archive view settings (exploratory). Read by archives/catalog.py (match v2) and
+# archives/view.py. Changes are logged in docs/changelog.md.
+version: archive_view_v1
+match_table: archive_match_v2
+
+# Delayed posting: a trial first posted long after it was registered has an archive copy
+# far from registration (the archive follows posting, not registration). Such trials are
+# flagged in the match table and excluded in a sensitivity analysis; they are not dropped.
+# Rule: delayed_posting = (study_first_posted_date - study_first_submitted_date) > threshold_days.
+# Status: proposed, not final. Basis (all cohort roles, posting and registration dates
+# only; table in docs/archive_matching.md): median 4 days, p95 39, p97 59; 2.9% of cohort
+# trials exceed 60 days. 60 days sits past the normal registry review time, and with the
+# archive lag (at most 44 days) keeps every unflagged archive copy within about 3.5
+# months of registration.
+delayed_posting:
+  status: proposed
+  threshold_days: 60
