@@ -4,10 +4,10 @@
 # 'selected (exploratory)'. Calibration and tier cut points are a later step.
 version: models_v1
 status: selected (exploratory)
-selected_at_utc: '2026-12-02T06:15:27+00:00'
-batch: 20261202T043329Z
+selected_at_utc: '2026-12-02T06:18:42+00:00'
+batch: 20261202T061644Z
 git:
-  commit: ee0b73514b4b3f3eb1f8a144e9a4049bd41954e4
+  commit: 97e3e2747759bd95b170240af3acd30fdce1f589
   dirty: false
 data:
   feature_version: features_v2
@@ -83,7 +83,7 @@ preprocessing:
 selected:
   full:
     family: lgbm
-    run_id: 20261202T043329Z_full_lgbm
+    run_id: 20261202T061644Z_full_lgbm
     params:
       num_leaves: 31
       learning_rate: 0.02
@@ -120,12 +120,12 @@ selected:
       - 0.6306
     n_validation: 3283
     candidate_runs:
-      base_rate: 20261202T043329Z_full_base_rate
-      logreg: 20261202T043329Z_full_logreg
-      lgbm: 20261202T043329Z_full_lgbm
+      base_rate: 20261202T061644Z_full_base_rate
+      logreg: 20261202T061644Z_full_logreg
+      lgbm: 20261202T061644Z_full_lgbm
   honest:
     family: lgbm
-    run_id: 20261202T043329Z_honest_lgbm
+    run_id: 20261202T061644Z_honest_lgbm
     params:
       num_leaves: 7
       learning_rate: 0.1
@@ -162,12 +162,12 @@ selected:
       - 0.4194
     n_validation: 3283
     candidate_runs:
-      base_rate: 20261202T043329Z_honest_base_rate
-      logreg: 20261202T043329Z_honest_logreg
-      lgbm: 20261202T043329Z_honest_lgbm
+      base_rate: 20261202T061644Z_honest_base_rate
+      logreg: 20261202T061644Z_honest_logreg
+      lgbm: 20261202T061644Z_honest_lgbm
   honest_plus_collaborators:
     family: logreg
-    run_id: 20261202T043329Z_honest_plus_collaborators_logreg
+    run_id: 20261202T061644Z_honest_plus_collaborators_logreg
     params:
       C: 1.0
     validation:
@@ -198,12 +198,12 @@ selected:
       - 0.4143
     n_validation: 3283
     candidate_runs:
-      base_rate: 20261202T043329Z_honest_plus_collaborators_base_rate
-      logreg: 20261202T043329Z_honest_plus_collaborators_logreg
-      lgbm: 20261202T043329Z_honest_plus_collaborators_lgbm
+      base_rate: 20261202T061644Z_honest_plus_collaborators_base_rate
+      logreg: 20261202T061644Z_honest_plus_collaborators_logreg
+      lgbm: 20261202T061644Z_honest_plus_collaborators_lgbm
   honest_plus_ta:
     family: lgbm
-    run_id: 20261202T043329Z_honest_plus_ta_lgbm
+    run_id: 20261202T061644Z_honest_plus_ta_lgbm
     params:
       num_leaves: 63
       learning_rate: 0.02
@@ -240,12 +240,12 @@ selected:
       - 0.4455
     n_validation: 3283
     candidate_runs:
-      base_rate: 20261202T043329Z_honest_plus_ta_base_rate
-      logreg: 20261202T043329Z_honest_plus_ta_logreg
-      lgbm: 20261202T043329Z_honest_plus_ta_lgbm
+      base_rate: 20261202T061644Z_honest_plus_ta_base_rate
+      logreg: 20261202T061644Z_honest_plus_ta_logreg
+      lgbm: 20261202T061644Z_honest_plus_ta_lgbm
 seed_variance:
   full:
-    lgbm_run: 20261202T043329Z_full_lgbm
+    lgbm_run: 20261202T061644Z_full_lgbm
     seeds:
     - 0
     - 1
@@ -253,11 +253,11 @@ seed_variance:
     - 3
     - 4
     seed_runs:
-    - 20261202T043329Z_full_lgbm_seed0
-    - 20261202T043329Z_full_lgbm_seed1
-    - 20261202T043329Z_full_lgbm_seed2
-    - 20261202T043329Z_full_lgbm_seed3
-    - 20261202T043329Z_full_lgbm_seed4
+    - 20261202T061644Z_full_lgbm_seed0
+    - 20261202T061644Z_full_lgbm_seed1
+    - 20261202T061644Z_full_lgbm_seed2
+    - 20261202T061644Z_full_lgbm_seed3
+    - 20261202T061644Z_full_lgbm_seed4
     mean:
       auroc: 0.81
       auprc: 0.5264
@@ -274,7 +274,7 @@ seed_variance:
       capture_20: 0.008
     family_if_lgbm_judged_on_seed_mean: lgbm
   honest:
-    lgbm_run: 20261202T043329Z_honest_lgbm
+    lgbm_run: 20261202T061644Z_honest_lgbm
     seeds:
     - 0
     - 1
@@ -282,11 +282,11 @@ seed_variance:
     - 3
     - 4
     seed_runs:
-    - 20261202T043329Z_honest_lgbm_seed0
-    - 20261202T043329Z_honest_lgbm_seed1
-    - 20261202T043329Z_honest_lgbm_seed2
-    - 20261202T043329Z_honest_lgbm_seed3
-    - 20261202T043329Z_honest_lgbm_seed4
+    - 20261202T061644Z_honest_lgbm_seed0
+    - 20261202T061644Z_honest_lgbm_seed1
+    - 20261202T061644Z_honest_lgbm_seed2
+    - 20261202T061644Z_honest_lgbm_seed3
+    - 20261202T061644Z_honest_lgbm_seed4
     mean:
       auroc: 0.6655
       auprc: 0.2403
@@ -303,7 +303,7 @@ seed_variance:
       capture_20: 0.0122
     family_if_lgbm_judged_on_seed_mean: logreg
   honest_plus_collaborators:
-    lgbm_run: 20261202T043329Z_honest_plus_collaborators_lgbm
+    lgbm_run: 20261202T061644Z_honest_plus_collaborators_lgbm
     seeds:
     - 0
     - 1
@@ -311,11 +311,11 @@ seed_variance:
     - 3
     - 4
     seed_runs:
-    - 20261202T043329Z_honest_plus_collaborators_lgbm_seed0
-    - 20261202T043329Z_honest_plus_collaborators_lgbm_seed1
-    - 20261202T043329Z_honest_plus_collaborators_lgbm_seed2
-    - 20261202T043329Z_honest_plus_collaborators_lgbm_seed3
-    - 20261202T043329Z_honest_plus_collaborators_lgbm_seed4
+    - 20261202T061644Z_honest_plus_collaborators_lgbm_seed0
+    - 20261202T061644Z_honest_plus_collaborators_lgbm_seed1
+    - 20261202T061644Z_honest_plus_collaborators_lgbm_seed2
+    - 20261202T061644Z_honest_plus_collaborators_lgbm_seed3
+    - 20261202T061644Z_honest_plus_collaborators_lgbm_seed4
     mean:
       auroc: 0.6696
       auprc: 0.2437
@@ -332,7 +332,7 @@ seed_variance:
       capture_20: 0.0088
     family_if_lgbm_judged_on_seed_mean: lgbm
   honest_plus_ta:
-    lgbm_run: 20261202T043329Z_honest_plus_ta_lgbm
+    lgbm_run: 20261202T061644Z_honest_plus_ta_lgbm
     seeds:
     - 0
     - 1
@@ -340,11 +340,11 @@ seed_variance:
     - 3
     - 4
     seed_runs:
-    - 20261202T043329Z_honest_plus_ta_lgbm_seed0
-    - 20261202T043329Z_honest_plus_ta_lgbm_seed1
-    - 20261202T043329Z_honest_plus_ta_lgbm_seed2
-    - 20261202T043329Z_honest_plus_ta_lgbm_seed3
-    - 20261202T043329Z_honest_plus_ta_lgbm_seed4
+    - 20261202T061644Z_honest_plus_ta_lgbm_seed0
+    - 20261202T061644Z_honest_plus_ta_lgbm_seed1
+    - 20261202T061644Z_honest_plus_ta_lgbm_seed2
+    - 20261202T061644Z_honest_plus_ta_lgbm_seed3
+    - 20261202T061644Z_honest_plus_ta_lgbm_seed4
     mean:
       auroc: 0.6708
       auprc: 0.2676
