@@ -7,6 +7,9 @@
 #                ages in months, no MeSH terms, no collaborators, month-only dates.
 #   NCT90000003  in both views; archive phase outside the cohort rule, no criteria text
 #                in the archive, a pooled MeSH heading.
+# Outcomes (outcome type only): NCT90000001 gains secondary outcomes after the archive
+# copy; NCT90000002 lists no outcomes at all; NCT90000003 has a primary outcome in the
+# latest record and no secondary one, against two primary and one secondary in the archive.
 latest:
   studies:
     - {nct_id: NCT90000001, study_first_submitted_date: "2019-02-01", study_type: INTERVENTIONAL, phase: PHASE2,
@@ -61,6 +64,13 @@ latest:
        criteria: "Inclusion Criteria:~~1\\. Age 6 months to 17 years.~2\\. Body weight \\[kg\\] within the normal range.~~Exclusion Criteria:~~1\\. Any chronic disease."}
     - {nct_id: NCT90000003, gender: MALE, minimum_age: 40 Years, maximum_age: 75 Years, healthy_volunteers: f,
        criteria: "Inclusion Criteria:~* Men aged 40 to 75.~Exclusion Criteria:~* None listed here."}
+  design_outcomes:
+    - {nct_id: NCT90000001, outcome_type: primary}
+    - {nct_id: NCT90000001, outcome_type: secondary}
+    - {nct_id: NCT90000001, outcome_type: secondary}
+    - {nct_id: NCT90000001, outcome_type: secondary}
+    - {nct_id: NCT90000001, outcome_type: other}
+    - {nct_id: NCT90000003, outcome_type: primary}
   design_groups: []
   calculated_values: []
 
@@ -96,5 +106,11 @@ archive:
        criteria: "~        Inclusion Criteria:~~          -  Adults aged 18 years or older with a confirmed diagnosis of~             the condition under study and adequate organ function.~~          -  Able to give written informed consent.~~        Exclusion Criteria:~~          -  Prior treatment with any investigational agent within 30~             days.~~          -  Pregnancy or breastfeeding.~~          -  Known allergy to the study drug.~        "}
     - {nct_id: NCT90000003, gender: MALE, minimum_age: 40 Years, maximum_age: 70 Years, healthy_volunteers: f,
        criteria: null}
+  design_outcomes:
+    - {nct_id: NCT90000001, outcome_type: primary}
+    - {nct_id: NCT90000001, outcome_type: secondary}
+    - {nct_id: NCT90000003, outcome_type: primary}
+    - {nct_id: NCT90000003, outcome_type: primary}
+    - {nct_id: NCT90000003, outcome_type: secondary}
   design_groups: []
   calculated_values: []

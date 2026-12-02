@@ -3,7 +3,8 @@
 Usage:
     uv run python -m trial_termination_risk.features.dictionary   # writes docs/features.md
 
-`configs/features_v1.yaml` is the single description of the features. Everything that
+`configs/features_v2.yaml` is the single description of the features (v1 is kept as the
+record of the v1 tables and still loads with `load_dictionary(V1_PATH)`). Everything that
 needs to know about a feature reads it through this module: the group functions put
 out exactly the columns it lists, the feature contract (`schema.py`) checks columns,
 dtypes and allowed values against it, the models pick their columns with
@@ -14,7 +15,9 @@ the feature sets.
 A `multi_hot` feature expands to one boolean column per value (`<name>__<value>` in
 lower case); every other feature is one column. `stable_field` links a feature to the
 drift field it was measured as (`archives/drift.py`), which is how membership of the
-honest set is checked against `configs/features_stable_v1.yaml`.
+honest sets is checked against `configs/features_stable_v1.yaml` and the dictionary's
+`feature_set_rules` (`membership_problems`). A feature may be in no set at all: its
+columns stay in the tables, but no model reads them (v2: the FDA-regulated flags).
 """
 
 from __future__ import annotations
@@ -27,12 +30,15 @@ import yaml
 
 from trial_termination_risk.paths import CONFIG_DIR, DOCS_DIR
 
-DICTIONARY_PATH = CONFIG_DIR / "features_v1.yaml"
+DICTIONARY_PATH = CONFIG_DIR / "features_v2.yaml"
+V1_PATH = CONFIG_DIR / "features_v1.yaml"
 TYPES = ("category", "multi_hot", "integer", "float", "boolean")
 SOURCES = ("view", "latest_always", "point_in_time")
 MISSING_RULES = ("category", "zero", "null", "indicator", "prior_mean")
-FEATURE_SETS = ("full", "honest", "honest_plus_collaborators")
-GROUPS = ("design", "eligibility", "scale", "timing", "oversight", "sponsors", "therapeutic_area", "sponsor_history")
+# Every set a dictionary version may define; each dictionary lists its own in `feature_sets`.
+FEATURE_SETS = ("full", "honest", "honest_plus_collaborators", "honest_plus_ta")
+GROUPS = ("design", "eligibility", "scale", "timing", "outcomes", "oversight", "sponsors", "therapeutic_area",
+          "sponsor_history")
 MISSING_LEVEL = "MISSING"
 
 
@@ -87,11 +93,20 @@ class Dictionary:
     def by_group(self, group: str) -> tuple[Feature, ...]:
         return tuple(f for f in self.features if f.group == group)
 
+    @property
+    def set_names(self) -> tuple[str, ...]:
+        """The feature sets this dictionary defines, in its order."""
+        return tuple(self.raw.get("feature_sets", {}))
+
     def feature_columns(self, set_name: str) -> list[str]:
-        """The columns of one feature set (`full`, `honest`, `honest_plus_collaborators`)."""
-        if set_name not in FEATURE_SETS:
-            raise KeyError(f"unknown feature set {set_name!r}; expected one of {FEATURE_SETS}")
+        """The columns of one feature set (v2: `full`, `honest`, `honest_plus_collaborators`, `honest_plus_ta`)."""
+        if set_name not in self.set_names:
+            raise KeyError(f"unknown feature set {set_name!r}; expected one of {self.set_names}")
         return [c for f in self.features if set_name in f.sets for c in f.columns]
+
+    def unused_features(self) -> tuple[Feature, ...]:
+        """Features in no set: built into the tables, read by no model."""
+        return tuple(f for f in self.features if not f.sets)
 
     def column_feature(self) -> dict[str, Feature]:
         """Map each column to the feature entry that fills it."""
@@ -124,6 +139,8 @@ def check_dictionary(d: Dictionary) -> list[str]:
     cols = d.columns
     if len(cols) != len(set(cols)):
         problems.append("feature columns are not unique")
+    if not set(d.set_names) <= set(FEATURE_SETS) or "full" not in d.set_names:
+        problems.append(f"feature_sets must include full and only sets from {FEATURE_SETS}")
     for f in d.features:
         where = f"feature {f.name}"
         if f.type not in TYPES:
@@ -134,8 +151,10 @@ def check_dictionary(d: Dictionary) -> list[str]:
             problems.append(f"{where}: unknown missing rule {f.missing}")
         if f.group not in GROUPS:
             problems.append(f"{where}: unknown group {f.group}")
-        if not set(f.sets) <= set(FEATURE_SETS) or "full" not in f.sets:
-            problems.append(f"{where}: sets must include full and only known sets")
+        if not set(f.sets) <= set(d.set_names):
+            problems.append(f"{where}: sets must be among the dictionary's feature_sets")
+        if f.sets and "full" not in f.sets:
+            problems.append(f"{where}: a feature in any set must be in full")
         if f.type in ("category", "multi_hot") and not f.values:
             problems.append(f"{where}: {f.type} needs values")
         if f.type == "category" and f.missing == "category" and MISSING_LEVEL not in f.values:
@@ -149,7 +168,7 @@ def check_dictionary(d: Dictionary) -> list[str]:
 
 
 def load_dictionary(path: Path | None = None) -> Dictionary:
-    """Read and check the feature dictionary (default: configs/features_v1.yaml)."""
+    """Read and check the feature dictionary (default: configs/features_v2.yaml)."""
     raw = yaml.safe_load((path or DICTIONARY_PATH).read_text(encoding="utf-8"))
     d = Dictionary(version=raw["version"], features=tuple(_parse_feature(f) for f in raw["features"]), raw=raw)
     problems = check_dictionary(d)
@@ -164,22 +183,43 @@ def load_stable_set(path: Path | None = None) -> tuple[frozenset[str], frozenset
     return frozenset(raw["fields"]), frozenset(raw.get("sensitivity_additions", ()))
 
 
-def membership_problems(d: Dictionary, stable: frozenset[str], additions: frozenset[str]) -> list[str]:
-    """Where a feature's set membership disagrees with the stable-set config.
+def expected_sets(d: Dictionary, f: Feature, stable: frozenset[str], additions: frozenset[str]) -> set[str]:
+    """The sets a feature belongs in under the stable-set config and the dictionary's `feature_set_rules`.
 
-    A feature is in `honest` exactly when its stable_field is a stable field, and in
-    `honest_plus_collaborators` exactly when it is in honest or its stable_field is a
-    sensitivity addition. Proposals to widen the honest set go through this rule: the
-    stable-set config changes first, and the dictionary follows.
+    - Features named in `excluded_from_all_sets` are in no set (v2: the FDA-regulated flags).
+    - Every other feature is in `full`.
+    - `honest`: the stable_field is a stable field, or the group is in `honest_extra_groups`
+      (v2: sponsor history, identical across views by construction).
+    - `honest_plus_collaborators`: honest, or the stable_field is a sensitivity addition.
+    - `honest_plus_ta`: honest, or the group is in `honest_plus_ta_extra_groups` (therapeutic area).
+    Only sets the dictionary defines are returned (v1 has no rules and no `honest_plus_ta`).
+    """
+    rules = d.raw.get("feature_set_rules", {})
+    if f.name in set(rules.get("excluded_from_all_sets", ())):
+        return set()
+    honest = f.stable_field in stable or f.group in set(rules.get("honest_extra_groups", ()))
+    want = {"full"}
+    if honest:
+        want.add("honest")
+    if honest or f.stable_field in additions:
+        want.add("honest_plus_collaborators")
+    if honest or f.group in set(rules.get("honest_plus_ta_extra_groups", ())):
+        want.add("honest_plus_ta")
+    return want & set(d.set_names)
+
+
+def membership_problems(d: Dictionary, stable: frozenset[str], additions: frozenset[str]) -> list[str]:
+    """Where a feature's written `sets` disagree with the sets the rules give it (`expected_sets`).
+
+    Proposals to widen the honest set go through these rules: the stable-set config (or
+    the dictionary's `feature_set_rules`) changes first, and the `sets` lists follow.
     """
     problems = []
     for f in d.features:
-        want_honest = f.stable_field in stable
-        want_plus = want_honest or f.stable_field in additions
-        if ("honest" in f.sets) != want_honest:
-            problems.append(f"{f.name}: honest membership disagrees with the stable set")
-        if ("honest_plus_collaborators" in f.sets) != want_plus:
-            problems.append(f"{f.name}: honest_plus_collaborators membership disagrees with the stable set")
+        want = expected_sets(d, f, stable, additions)
+        for name in d.set_names:
+            if (name in f.sets) != (name in want):
+                problems.append(f"{f.name}: {name} membership disagrees with the set rules")
     return problems
 
 
@@ -192,7 +232,7 @@ def render(d: Dictionary) -> str:
     raw = d.raw
     lines = [
         "# Features (generated)\n",
-        (f"Generated by `trial_termination_risk.features.dictionary` from `configs/features_v1.yaml` "
+        (f"Generated by `trial_termination_risk.features.dictionary` from `configs/{d.version}.yaml` "
          f"({d.version}, {raw.get('status', 'unknown')}); do not edit by hand. Methodology: "
          "`docs/methodology.md` (Features).\n"),
         "## Sources\n",
@@ -203,6 +243,8 @@ def render(d: Dictionary) -> str:
         "",
         "## Feature sets\n",
         *[f"- `{k}`: {v} ({len(d.feature_columns(k))} columns)" for k, v in raw["feature_sets"].items()],
+        *([("- In no set (kept in the tables, read by no model): "
+            + ", ".join(f"`{f.name}`" for f in d.unused_features()))] if d.unused_features() else []),
         "",
     ]
     for group in GROUPS:
@@ -224,11 +266,12 @@ def render(d: Dictionary) -> str:
             missing = f"{f.missing} (`{f.indicator}`)" if f.indicator else f.missing
             lines.append(
                 f"| `{f.name}` | {f.type} | {cols} | {_cell(vals)} | {f.source} | {f.stable_field or '-'} | "
-                f"{', '.join(f.sets)} | {missing} | {_cell(f.doc)} |"
+                f"{', '.join(f.sets) or 'none'} | {missing} | {_cell(f.doc)} |"
             )
         lines.append("")
     ta = raw["therapeutic_area"]
-    lines += ["## Therapeutic area categories\n", f"Level: {ta['level']}.\n",
+    lines += ["## Therapeutic area categories\n",
+              f"Level: {ta['level']}." + (f" Status: {ta['status']}." if "status" in ta else "") + "\n",
               "| column | MeSH heading |", "|---|---|"]
     lines += [f"| `ta__{k}` | {v} |" for k, v in ta["categories"].items()]
     lines += [f"| `ta__other` | {', '.join(ta['pooled_as_other'])}; or browse terms with none of the headings |", ""]

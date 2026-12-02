@@ -27,7 +27,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from trial_termination_risk.archives.drift import coarse_class
+from trial_termination_risk.archives.drift import coarse_class, outcome_counts
 from trial_termination_risk.data.cohort import canonical_phase, is_missing
 from trial_termination_risk.features.criteria import criteria_counts
 from trial_termination_risk.features.dictionary import (
@@ -178,6 +178,25 @@ def timing(tables: dict[str, pd.DataFrame], ids, d: Dictionary) -> pd.DataFrame:
     return out
 
 
+def outcomes(tables: dict[str, pd.DataFrame], ids, d: Dictionary) -> pd.DataFrame:
+    """Number of primary and of secondary outcomes, with the no-outcomes-listed indicator.
+
+    Counted from `design_outcomes` rows by type (`drift.outcome_counts`, so the feature
+    and the drift field count the same way). A record that lists no outcomes of any type
+    is a gap, not a trial with zero outcomes: both counts are null and
+    `outcomes_none_listed` is true. A record with outcomes but none secondary has a
+    secondary count of 0.
+    """
+    idx = _index(ids)
+    primary, secondary = outcome_counts(tables, idx)
+    none_listed = ~idx.isin(tables["design_outcomes"]["nct_id"].dropna())
+    out = pd.DataFrame(index=idx)
+    out["primary_outcome_count"] = primary.mask(none_listed)
+    out["secondary_outcome_count"] = secondary.mask(none_listed)
+    out["outcomes_none_listed"] = np.asarray(none_listed, dtype=bool)
+    return out
+
+
 def oversight(tables: dict[str, pd.DataFrame], ids, d: Dictionary) -> pd.DataFrame:
     """DMC and the two FDA-regulated flags, each YES / NO / MISSING."""
     idx = _index(ids)
@@ -225,4 +244,4 @@ def therapeutic_area(browse: pd.DataFrame, ids, d: Dictionary) -> pd.DataFrame:
 
 
 VIEW_GROUPS = {"design": design, "eligibility": eligibility, "scale": scale, "timing": timing,
-               "oversight": oversight, "sponsors": sponsors}
+               "outcomes": outcomes, "oversight": oversight, "sponsors": sponsors}

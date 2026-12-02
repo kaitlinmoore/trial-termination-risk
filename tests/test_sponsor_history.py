@@ -127,3 +127,52 @@ def test_aliases_merge_histories(population):
     merged = sh.prior_history(targets, population, sh.Aliases({"sponsor a": "sponsor b"}), 10).loc["N"]
     assert alone["sponsor_prior_registered"] == 2
     assert merged["sponsor_prior_registered"] == 2 + 11  # all of A's trials registered before 2014, incl. P3 and T
+
+
+# The 90-day resolution buffer (feature v2): a prior trial counts as resolved only when it
+# resolved at least 90 days before the target's registration.
+BUFFER_TARGET = pd.Timestamp("2015-06-30")
+
+
+def _buffer_case(days_before: int, status: str = "Terminated") -> pd.DataFrame:
+    """A target and one prior trial of the same sponsor that resolved `days_before` days before it."""
+    resolved = BUFFER_TARGET - pd.Timedelta(days=days_before)
+    return pd.DataFrame([
+        pop_row("PRIOR", "Sponsor C", "2010-01-01", status, resolved.strftime("%Y-%m-%d")),
+        pop_row("OTHER", "Sponsor D", "2009-01-01", "Completed", "2010-01-01"),  # keeps a pooled rate
+        pop_row("T", "Sponsor C", BUFFER_TARGET.strftime("%Y-%m-%d"), "Recruiting"),
+    ])
+
+
+def _target_history(pop: pd.DataFrame, buffer_days: int) -> pd.Series:
+    targets = pop.loc[pop["nct_id"] == "T", ["nct_id", "study_first_submitted_date", "lead_sponsor_name"]]
+    return sh.prior_history(targets, pop, sh.Aliases({}), 10, buffer_days).loc["T"]
+
+
+@pytest.mark.parametrize(("days_before", "counts"), [(89, False), (90, True), (91, True)])
+def test_resolution_buffer_boundary(days_before, counts):
+    out = _target_history(_buffer_case(days_before), buffer_days=90)
+    assert out["sponsor_prior_registered"] == 1  # registration has no buffer
+    assert out["sponsor_prior_resolved"] == int(counts)
+    # The pooled rate uses the same cutoff: with the prior trial counted, 1 of 2 resolved trials terminated.
+    assert out["pooled_rate"] == pytest.approx(0.5 if counts else 0.0)
+    want = (1 + 10 * 0.5) / (1 + 10) if counts else 0.0
+    assert out["sponsor_prior_termination_rate"] == pytest.approx(want)
+
+
+def test_buffer_of_one_day_is_the_v1_rule():
+    # v1: resolved strictly before registration. One day before counts, the same day doesn't.
+    assert _target_history(_buffer_case(1), buffer_days=1)["sponsor_prior_resolved"] == 1
+    assert _target_history(_buffer_case(0), buffer_days=1)["sponsor_prior_resolved"] == 0
+
+
+def test_buffer_applies_to_retrospective_registration():
+    # A trial registered after it resolved counts from its registration: 30 days before T is too late.
+    pop = _buffer_case(400)
+    pop.loc[pop["nct_id"] == "PRIOR", "study_first_submitted_date"] = BUFFER_TARGET - pd.Timedelta(days=30)
+    assert _target_history(pop, buffer_days=90)["sponsor_prior_resolved"] == 0
+
+
+def test_buffer_must_be_positive():
+    with pytest.raises(ValueError, match="at least 1"):
+        _target_history(_buffer_case(100), buffer_days=0)

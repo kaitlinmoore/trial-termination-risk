@@ -21,10 +21,11 @@ any registration date):
 
 - `sponsor_prior_registered`: population trials of S registered strictly before r.
 - `sponsor_prior_resolved`: of those, trials completed or terminated whose resolution
-  date (completion date, else primary completion date, from the latest record) is
-  strictly before r. A trial registered after it resolved (retrospective registration)
-  counts from its registration date, since it wasn't public earlier. A trial still
-  running at r doesn't count.
+  date (completion date, else primary completion date, from the latest record) is at
+  least `buffer_days` before r (feature v2: 90 days, for the registry's reporting lag;
+  v1: strictly before r). A trial registered after it resolved (retrospective
+  registration) counts from its registration date, since it wasn't public earlier. A
+  trial still running then doesn't count.
 - `sponsor_prior_termination_rate`: terminated over resolved, smoothed toward the
   pooled rate at r: (terminated + m * pooled) / (resolved + m), m pseudo-trials. The
   pooled rate uses the same rule over all sponsors, so it too is point in time.
@@ -35,7 +36,9 @@ The values depend only on r and S, so they are the same in both views.
 Limitations, stated in the methodology: names and statuses are read from the latest
 record (a rename the rule can't undo, such as Merck's legacy trials now under "Merck
 Sharp & Dohme LLC" or "Organon", merges or splits histories); resolution dates are
-actual dates, and the registry may have shown the status change later than that.
+actual dates, and the registry may have shown the status change later than that. The
+90-day buffer (v2) allows for that lag; a status first shown more than 90 days after
+the resolution date can still enter a history early. The lag itself is not measured.
 """
 
 from __future__ import annotations
@@ -168,15 +171,24 @@ def resolution_dates(population: pd.DataFrame) -> pd.Series:
 
 
 def prior_history(targets: pd.DataFrame, population: pd.DataFrame, aliases: Aliases,
-                  pseudo_trials: float) -> pd.DataFrame:
+                  pseudo_trials: float, buffer_days: int = 1) -> pd.DataFrame:
     """Sponsor history for each target trial, point in time.
 
     `targets`: nct_id, study_first_submitted_date, lead_sponsor_name.
     `population`: nct_id, study_first_submitted_date, lead_sponsor_name, overall_status,
     completion_date, primary_completion_date.
+    `buffer_days`: a prior trial counts as resolved only when it resolved at least this
+    many days before the target's registration (resolution date <= registration date -
+    buffer_days). The registry can show a new status weeks after the actual completion
+    date, so feature v2 uses 90: resolved 89 days before registration doesn't count, 90
+    does. The default, 1, is feature v1's rule (strictly before the registration date).
+    The pooled rate uses the same cutoff. `sponsor_prior_registered` has no buffer: a
+    registration is public from its date.
     Returns one row per target (index nct_id): sponsor_key, the three features, and
     `pooled_rate` (kept for checking; not a feature).
     """
+    if buffer_days < 1:
+        raise ValueError("buffer_days must be at least 1: a trial resolving on the registration date never counts")
     pop = population.copy()
     pop["key"] = pop["lead_sponsor_name"].map(aliases.key)
     pop["reg"] = pd.to_datetime(pop["study_first_submitted_date"])
@@ -191,9 +203,11 @@ def prior_history(targets: pd.DataFrame, population: pd.DataFrame, aliases: Alia
     t["key"] = t["lead_sponsor_name"].map(aliases.key)
     t["reg"] = pd.to_datetime(t["study_first_submitted_date"])
     reg_arr = t["reg"].to_numpy()
+    # Latest resolution date that still counts for each target: r - buffer_days, inclusive.
+    cutoff_arr = (t["reg"] - pd.Timedelta(days=buffer_days)).to_numpy()
 
-    # Pooled rate at each target's date: resolved and terminated counts strictly before r.
-    n_pooled = np.searchsorted(pooled_known, reg_arr, side="left")
+    # Pooled rate at each target's date: resolved and terminated counts up to the cutoff.
+    n_pooled = np.searchsorted(pooled_known, cutoff_arr, side="right")
     pooled_rate = pooled_term[n_pooled] / np.maximum(n_pooled, 1)
     pooled_rate[n_pooled == 0] = np.nan
 
@@ -209,7 +223,7 @@ def prior_history(targets: pd.DataFrame, population: pd.DataFrame, aliases: Alia
             registered[rows] = np.searchsorted(regs, r, side="left")
         if key in res_by_key:
             g = res_by_key[key]  # already sorted by `known`
-            n = np.searchsorted(g["known"].to_numpy(), r, side="left")
+            n = np.searchsorted(g["known"].to_numpy(), cutoff_arr[rows], side="right")
             cum = np.concatenate([[0], np.cumsum(g["terminated"].to_numpy(dtype=float))])
             resolved[rows] = n
             terminated[rows] = cum[n]

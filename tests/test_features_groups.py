@@ -101,6 +101,31 @@ def test_timing_uses_each_views_dates_and_month_only_rule(feature_views):
     assert lat.loc["NCT90000002", "planned_duration_month_only"]
 
 
+def test_outcome_counts_in_both_views(feature_views):
+    lat = groups.outcomes(feature_views["latest"], ALL, D)
+    arc = groups.outcomes(feature_views["archive"], BOTH, D)
+    # "other" outcomes are not counted; secondary outcomes added after the archive copy show up.
+    assert lat.loc["NCT90000001", ["primary_outcome_count", "secondary_outcome_count"]].tolist() == [1, 3]
+    assert arc.loc["NCT90000001", ["primary_outcome_count", "secondary_outcome_count"]].tolist() == [1, 1]
+    # Outcomes listed but none secondary: a real 0, not missing.
+    assert lat.loc["NCT90000003", "secondary_outcome_count"] == 0 and not lat.loc["NCT90000003", "outcomes_none_listed"]
+    assert arc.loc["NCT90000003", ["primary_outcome_count", "secondary_outcome_count"]].tolist() == [2, 1]
+    # No outcome rows at all: both counts null, flagged by the indicator.
+    assert lat.loc["NCT90000002", ["primary_outcome_count", "secondary_outcome_count"]].isna().all()
+    assert lat.loc["NCT90000002", "outcomes_none_listed"]
+    assert lat["primary_outcome_count"].dtype == "Int64" and lat["outcomes_none_listed"].dtype == bool
+
+
+def test_outcome_counts_read_only_the_outcome_type(feature_views):
+    # Extraction keeps nct_id and outcome_type only; the group must not need anything else.
+    from trial_termination_risk.archives.extract import TABLE_COLUMNS
+
+    assert TABLE_COLUMNS["design_outcomes"] == ("nct_id", "outcome_type")
+    tables = dict(feature_views["latest"])
+    tables["design_outcomes"] = tables["design_outcomes"][["nct_id", "outcome_type"]]
+    assert groups.outcomes(tables, ALL, D).loc["NCT90000001", "secondary_outcome_count"] == 3
+
+
 def test_oversight_missing_is_its_own_level(feature_views):
     lat = groups.oversight(feature_views["latest"], BOTH, D)
     arc = groups.oversight(feature_views["archive"], BOTH, D)
