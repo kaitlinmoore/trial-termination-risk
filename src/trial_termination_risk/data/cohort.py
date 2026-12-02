@@ -126,9 +126,18 @@ def load_cohort_config(path: Path | None = None) -> CohortConfig:
     )
 
 
+def is_missing(value: object) -> bool:
+    """True for every form a missing scalar takes here: None, NaN, pd.NA and NaT.
+
+    DuckDB output gives None or NaN, but parquet tables read back with nullable dtypes
+    give pd.NA; all of them must count as missing, never as the text "<NA>".
+    """
+    return value is None or value is pd.NA or value is pd.NaT or (isinstance(value, float) and pd.isna(value))
+
+
 def canonical(value: object) -> str | None:
     """Upper-case and strip a categorical value; missing values stay None."""
-    if value is None or (isinstance(value, float) and pd.isna(value)):
+    if is_missing(value):
         return None
     text = str(value).strip().upper()
     return text or None
@@ -140,7 +149,7 @@ def canonical_status(value: object) -> str | None:
     AACT has spelled statuses both ways across releases, so labels are assigned on this
     canonical form.
     """
-    if value is None or (isinstance(value, float) and pd.isna(value)):
+    if is_missing(value):
         return None
     text = re.sub(r"[^A-Z0-9]+", "_", str(value).strip().upper()).strip("_")
     return "UNKNOWN" if text == "UNKNOWN_STATUS" else (text or None)
