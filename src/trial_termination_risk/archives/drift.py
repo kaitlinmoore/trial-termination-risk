@@ -13,7 +13,8 @@ from two views of the same trial:
 and reports, per field, the share of trials whose value differs, split into value to
 value, NULL to value (filled in later) and value to NULL. Numeric fields add the size of
 changes (median ratio latest/archive for enrollment and counts, day shifts for dates).
-Eligibility criteria are compared by hash and length only: the text is hashed in memory,
+Outcome counts (primary and secondary, archive view v3) are compared as numbers; only
+the outcome type of each row is read. Eligibility criteria are compared by hash and length only: the text is hashed in memory,
 never stored or printed. Three hashes: the raw text, the text with whitespace collapsed,
 and its content (lower-case letters and digits only). The third exists because the
 registry re-formatted every record's criteria after 2019 (old archives mark line breaks
@@ -148,6 +149,8 @@ FIELDS: tuple[Field, ...] = (
     Field("has_dmc", "category", "oversight"),
     Field("is_fda_regulated_drug", "category", "oversight"),
     Field("is_fda_regulated_device", "category", "oversight"),
+    Field("primary_outcome_count", "number", "outcomes"),
+    Field("secondary_outcome_count", "number", "outcomes"),
     Field("criteria_text", "text_hash", "eligibility"),
     Field("criteria_text_normalized", "text_hash", "eligibility"),
     Field("criteria_text_content", "text_hash", "eligibility"),
@@ -157,6 +160,20 @@ FIELD_NAMES = tuple(f.name for f in FIELDS)
 # levels, letters and digits for the content level.
 TEXT_LENGTH = {"criteria_text": "criteria_length", "criteria_text_normalized": "criteria_length",
                "criteria_text_content": "criteria_content_length"}
+
+
+def outcome_counts(tables: dict[str, pd.DataFrame], idx: pd.Index) -> tuple[pd.Series, pd.Series]:
+    """Number of primary and of secondary outcome rows per trial (0 when the record lists none).
+
+    Only `outcome_type` is read; the extraction keeps nothing else from `design_outcomes`.
+    "other" (pre-specified other) outcomes are not counted. A trial with no rows gets 0
+    here, as for sites and countries; the feature group keeps that case apart.
+    """
+    o = tables["design_outcomes"]
+    kind = o["outcome_type"].astype("string")
+    counts = [o[(kind == k).fillna(False)].groupby("nct_id").size().reindex(idx).fillna(0).astype("Int64")
+              for k in ("primary", "secondary")]
+    return counts[0], counts[1]
 
 
 def trial_fields(tables: dict[str, pd.DataFrame], ids: list[str]) -> pd.DataFrame:
@@ -192,6 +209,8 @@ def trial_fields(tables: dict[str, pd.DataFrame], ids: list[str]) -> pd.DataFram
     co = tables["countries"]
     out["number_of_countries"] = (co[co["removed"] != "t"].groupby("nct_id")["name"].nunique()
                                   .reindex(idx).fillna(0).astype("Int64"))
+
+    out["primary_outcome_count"], out["secondary_outcome_count"] = outcome_counts(tables, idx)
 
     e = tables["eligibilities"].drop_duplicates("nct_id").set_index("nct_id").reindex(idx)
     for c in ("minimum_age", "maximum_age", "gender", "healthy_volunteers"):

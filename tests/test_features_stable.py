@@ -42,3 +42,12 @@ def test_stable_set_follows_the_threshold_rule_in_the_report():
     assert {f for f, v in shares.items() if v < cfg["threshold"]} == set(cfg["fields"])
     below_ten = {f for f, v in shares.items() if v < 0.10}
     assert below_ten - set(cfg["fields"]) == set(cfg["sensitivity_additions"])
+
+
+def test_outcome_counts_are_measured_and_not_stable():
+    """Outcome counts (archive view v3) are in the drift report and above the threshold, so the set is unchanged."""
+    cfg = _config()
+    shares = drift_shares()
+    for field in ("primary_outcome_count", "secondary_outcome_count"):
+        assert field in shares and shares[field] >= cfg["threshold"]
+        assert field not in cfg["fields"] and field not in cfg["sensitivity_additions"]
