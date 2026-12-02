@@ -37,6 +37,7 @@ from trial_termination_risk.models import metrics
 from trial_termination_risk.models import train as tr
 from trial_termination_risk.models.data import ModelData, load_labels, load_preview
 from trial_termination_risk.models.select import (
+    LF,
     MODELS_CONFIG,
     SELECTED_STATUS,
     ci_text,
@@ -202,7 +203,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     scores.to_parquet(out / "scores.parquet", index=False)
     PREVIEW_DOC.write_text(render(scores, config, commit, ran_at, len(all_dev), n_drift_dev, datas),
-                           encoding="utf-8")
+                           encoding="utf-8", newline=LF)
     print(f"Wrote {PREVIEW_DOC} and {out / 'scores.parquet'}")
 
 

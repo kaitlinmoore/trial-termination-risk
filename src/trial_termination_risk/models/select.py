@@ -40,6 +40,7 @@ RESULTS_DOC = DOCS_DIR / "model_dev_results.md"
 SELECTED_STATUS = "selected (exploratory)"
 IMPORTANCE_SETS = ("full", "honest")
 TOP_IMPORTANCES = 20
+LF = chr(10)  # generated files are written with LF line endings on every platform
 # Latest-record fields written or rewritten when a trial closes; shown by outcome in train.
 LEAKAGE_CANDIDATES = ("enrollment", "number_of_sites", "number_of_countries", "planned_duration_days")
 
@@ -138,7 +139,7 @@ def select_and_report(results: dict[str, tuple[ModelData, ModelData, dict[str, t
 
     selected_at = datetime.now(UTC).isoformat(timespec="seconds")
     write_config(summary, batch, selected_at, d)
-    RESULTS_DOC.write_text(render(summary, batch, selected_at, d), encoding="utf-8")
+    RESULTS_DOC.write_text(render(summary, batch, selected_at, d), encoding="utf-8", newline=LF)
     print(f"Wrote {MODELS_CONFIG} and {RESULTS_DOC}")
     return summary
 
@@ -198,7 +199,8 @@ def write_config(summary: dict, batch: str, selected_at: str, d: Dictionary) -> 
         "# tie-break. Read by models/preview.py, which refuses to run unless status is\n"
         f"# '{SELECTED_STATUS}'. Calibration and tier cut points are a later step.\n"
     )
-    MODELS_CONFIG.write_text(header + yaml.safe_dump(config, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    MODELS_CONFIG.write_text(header + yaml.safe_dump(config, sort_keys=False, allow_unicode=True),
+                             encoding="utf-8", newline=LF)
 
 
 def load_models_config() -> dict:
