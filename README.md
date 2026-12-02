@@ -61,15 +61,16 @@ Archive view (exploratory). Match the 2017-2019 trials to AACT monthly archives,
 uv run python -m trial_termination_risk.archives.catalog
 # docs/archive_compatibility.md: one archive against the pinned snapshot
 uv run python -m trial_termination_risk.archives.compat --archive 2017-02-18
-# docs/archive_vocabulary.md: values the mapping does not cover, across every needed archive
+# docs/archive_vocabulary.md: values the mapping does not cover, across every needed archive,
+# and every spelling of fields extracted without a legacy map (outcome type)
 uv run python -m trial_termination_risk.archives.vocab
 # docs/archive_membership.md: is a record posted on an archive's own date in it?
 uv run python -m trial_termination_risk.archives.membership --archive 2018-02-01
 # DATA_DIR/archives/<YYYYMMDD>/extracted/ for every needed archive, docs/archive_extraction.md.
-# Follows the match named in configs/archive_view_v2.yaml. Incremental: archives already
-# extracted with the current mapping and trial set are skipped (--force redoes them).
+# Follows the match named in configs/archive_view_v3.yaml. Incremental: archives already
+# extracted with the current mapping, trial set and tables are skipped (--force redoes them).
 uv run python -m trial_termination_risk.archives.extract --all
-# DATA_DIR/derived/archive_view_v2/ (one parquet per table, plus coverage), docs/archive_view.md
+# DATA_DIR/derived/archive_view_v3/ (one parquet per table, plus coverage), docs/archive_view.md
 uv run python -m trial_termination_risk.archives.view
 # docs/drift_2019.md: archive view against the latest record, drift_dev (2019 registrations) only
 uv run python -m trial_termination_risk.archives.drift
@@ -77,16 +78,17 @@ uv run python -m trial_termination_risk.archives.drift
 uv run python -m trial_termination_risk.archives.cohort_drift
 ```
 
-Features (exploratory). Build the RQ1 feature tables from the latest record (every cohort trial) and from the archive view (held-out and drift_dev), plus the held-out sensitivity flags. Needs the cohort table and archive view v2. The dictionary in `configs/features_v1.yaml` lists every column with its source rule, missing-value rule and feature-set membership; the contract in `src/trial_termination_risk/features/schema.py` is checked before anything is written.
+Features (exploratory). Build the RQ1 feature tables from the latest record (every cohort trial) and from the archive view (held-out and drift_dev), plus the held-out sensitivity flags. Needs the cohort table and archive view v3. The dictionary in `configs/features_v2.yaml` lists every column with its source rule, missing-value rule and feature-set membership (four sets: `full`, `honest`, `honest_plus_collaborators`, `honest_plus_ta`); the contract in `src/trial_termination_risk/features/schema.py` is checked before anything is written.
 
 ```bash
-# docs/features.md, generated from configs/features_v1.yaml
+# docs/features.md, generated from configs/features_v2.yaml
 uv run python -m trial_termination_risk.features.dictionary
-# DATA_DIR/derived/features_latest_v1.parquet, features_archive_v1.parquet,
-# heldout_flags_v1.parquet and sponsor_keys_v1.parquet. Prints row and flag coverage counts.
+# DATA_DIR/derived/features_latest_v2.parquet, features_archive_v2.parquet,
+# heldout_flags_v2.parquet and sponsor_keys_v2.parquet (v1 files are left as they are).
+# Prints row and flag coverage counts.
 uv run python -m trial_termination_risk.features.build
-# docs/feature_checks.md: missing values, view differences, criteria-count agreement,
-# sponsor normalization (train, validation and drift_dev only)
+# docs/feature_checks.md: missing values, view differences, outcome counts, criteria-count
+# agreement, sponsor normalization and history (train, validation and drift_dev only)
 uv run python -m trial_termination_risk.features.checks
 ```
 
