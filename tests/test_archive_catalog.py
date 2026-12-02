@@ -127,3 +127,47 @@ def test_built_match_meets_its_contract():
     cohort = pd.read_parquet(cohort_table_path(snapshot))
     match = pd.read_parquet(match_path)
     assert catalog.validate_match(match, cohort, [a.date for a in catalog.load_catalog()]) == []
+
+
+def test_delayed_posting_flag_at_its_boundary():
+    lag = pd.Series([0, 59, 60, 61, 400, None], dtype="Int64")
+    flagged = catalog.is_delayed(lag, 60)
+    assert list(flagged.iloc[:5]) == [False, False, False, True, True]  # exactly the threshold is not delayed
+    assert pd.isna(flagged.iloc[5])
+
+
+def test_match_v2_adds_posting_lag_and_flag(cohort):
+    late = cohort.copy()
+    late.loc[late["nct_id"] == "NCT4", "study_first_submitted_date"] = pd.Timestamp("2018-01-24")  # 60 days
+    late.loc[late["nct_id"] == "NCT2", "study_first_submitted_date"] = pd.Timestamp("2016-12-14")  # 61 days
+    v1 = catalog.match_trials(late, DATES)
+    v2 = catalog.match_v2(v1, late, 60)
+    assert list(v2.columns) == list(catalog.MATCH_V2_COLUMNS)
+    assert v2[list(catalog.MATCH_COLUMNS)].equals(v1)  # v1's columns unchanged
+    by_id = v2.set_index("nct_id")
+    assert by_id.loc["NCT4", "posting_lag_days"] == 60 and not by_id.loc["NCT4", "delayed_posting"]
+    assert by_id.loc["NCT2", "posting_lag_days"] == 61 and by_id.loc["NCT2", "delayed_posting"]
+    assert catalog.validate_match_v2(v2, late, DATES, 60) == []
+    assert catalog.validate_match_v2(v2, late, DATES, 30)  # flag no longer follows the threshold
+    assert catalog.validate_match_v2(v2.drop(columns="delayed_posting"), late, DATES, 60)
+
+
+def test_flagged_by_threshold_counts_all_roles(cohort):
+    t = catalog.flagged_by_threshold(cohort, thresholds=(1, 3))
+    assert t.loc["> 1 days", "all"] == 4 and t.loc["> 3 days", "all"] == 2  # lags 4, 3, 3, 5, 1
+
+
+def test_committed_view_config():
+    assert catalog.load_delayed_posting_threshold() > 0
+
+
+def test_built_match_v2_meets_its_contract():
+    """Data-dependent: the written match v2 against the built cohort table and the config threshold."""
+    snapshot = load_split().snapshot_date
+    path = derived_dir() / f"{catalog.MATCH_TABLE_V2}.parquet"
+    if not (path.exists() and cohort_table_path(snapshot).exists()):
+        pytest.skip("archive match v2 or cohort table not built")
+    cohort = pd.read_parquet(cohort_table_path(snapshot))
+    match = pd.read_parquet(path)
+    dates = [a.date for a in catalog.load_catalog()]
+    assert catalog.validate_match_v2(match, cohort, dates, catalog.load_delayed_posting_threshold()) == []

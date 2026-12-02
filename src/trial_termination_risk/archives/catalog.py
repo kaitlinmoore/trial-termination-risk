@@ -15,7 +15,10 @@ kept. This module:
 2. matches every cohort trial with role `heldout` or `drift_dev` to its first archive
    and writes `DATA_DIR/derived/archive_match_v1.parquet` (nct_id, role, archive_date,
    lag_days), its own table keyed on nct_id. The cohort table is not changed.
-3. writes the aggregate match statistics to `docs/archive_matching.md`.
+3. writes matching v2, `DATA_DIR/derived/archive_match_v2.parquet`: v1's columns plus
+   `posting_lag_days` (registration to first posting) and the `delayed_posting` flag,
+   whose threshold is set in `configs/archive_view_v1.yaml`. v1 is kept unchanged.
+4. writes the aggregate match statistics to `docs/archive_matching.md`.
 
 Why strictly after. AACT builds an archive from data ClinicalTrials.gov processed the
 day before (the 2017-02-18 archive says "processed this data on February 17, 2017"),
@@ -47,9 +50,14 @@ from trial_termination_risk.data.split import load_split
 from trial_termination_risk.paths import CONFIG_DIR, DOCS_DIR, archive_dir, derived_dir
 
 CATALOG_PATH = CONFIG_DIR / "archives.yaml"
+VIEW_CONFIG_PATH = CONFIG_DIR / "archive_view_v1.yaml"
 MATCH_TABLE = "archive_match_v1"
+MATCH_TABLE_V2 = "archive_match_v2"
 MATCH_ROLES = ("heldout", "drift_dev")
 MATCH_COLUMNS = ("nct_id", "role", "archive_date", "lag_days")
+MATCH_V2_COLUMNS = (*MATCH_COLUMNS, "posting_lag_days", "delayed_posting")
+# Candidate delayed-posting thresholds shown in docs/archive_matching.md (days).
+POSTING_LAG_CANDIDATES = (14, 30, 45, 60, 90, 120, 180, 365)
 # The COVID window starts here (methodology). Trials whose first archive falls on or
 # after it are counted, because their archive record may already reflect the pandemic.
 COVID_START = pd.Timestamp("2020-03-01")
@@ -248,6 +256,76 @@ def validate_match(
     return problems
 
 
+def load_delayed_posting_threshold(path: Path = VIEW_CONFIG_PATH) -> int:
+    """Days from registration to first posting above which a trial counts as delayed."""
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return int(raw["delayed_posting"]["threshold_days"])
+
+
+def posting_lag(cohort: pd.DataFrame) -> pd.Series:
+    """Days from registration (first submitted) to first posting, per cohort row."""
+    return (pd.to_datetime(cohort["study_first_posted_date"])
+            - pd.to_datetime(cohort["study_first_submitted_date"])).dt.days
+
+
+def is_delayed(posting_lag_days: pd.Series, threshold_days: int) -> pd.Series:
+    """True when posting came more than `threshold_days` after registration.
+
+    Exactly `threshold_days` is not delayed. A missing lag (it cannot happen for cohort
+    trials, which all have both dates) is left missing rather than guessed.
+    """
+    lag = posting_lag_days.astype("Int64")
+    return (lag > threshold_days).astype("boolean")
+
+
+def match_v2(match: pd.DataFrame, cohort: pd.DataFrame, threshold_days: int) -> pd.DataFrame:
+    """Matching v2: the v1 match plus `posting_lag_days` and `delayed_posting`, keyed on nct_id."""
+    lag = cohort.set_index("nct_id").pipe(posting_lag)
+    out = match.copy()
+    out["posting_lag_days"] = out["nct_id"].map(lag).astype("Int64")
+    out["delayed_posting"] = is_delayed(out["posting_lag_days"], threshold_days)
+    return out[list(MATCH_V2_COLUMNS)]
+
+
+def validate_match_v2(match: pd.DataFrame, cohort: pd.DataFrame, archive_dates: Sequence[str | date],
+                      threshold_days: int) -> list[str]:
+    """v1's checks on the shared columns, plus the two new columns' types and consistency."""
+    if tuple(match.columns) != MATCH_V2_COLUMNS:
+        return [f"columns are {list(match.columns)}, expected {list(MATCH_V2_COLUMNS)}"]
+    problems = validate_match(match[list(MATCH_COLUMNS)], cohort, archive_dates)
+    if not pd.api.types.is_integer_dtype(match["posting_lag_days"]):
+        problems.append("posting_lag_days is not an integer column")
+    elif match["posting_lag_days"].isna().any() or (match["posting_lag_days"] < 0).any():
+        problems.append("posting_lag_days missing or negative")
+    elif (match["delayed_posting"].to_numpy(dtype=bool)
+          != (match["posting_lag_days"] > threshold_days).to_numpy(dtype=bool)).any():
+        problems.append("delayed_posting does not follow the threshold")
+    return problems
+
+
+def posting_lag_table(cohort: pd.DataFrame) -> pd.DataFrame:
+    """Registration-to-posting lag by role (all cohort roles): quantiles in days."""
+    lag = posting_lag(cohort).astype(float)
+    g = lag.groupby(cohort["role"])
+    q = g.quantile([0.5, 0.75, 0.9, 0.95, 0.97, 0.99]).unstack()
+    q.columns = [f"p{int(c * 100)}" for c in q.columns]
+    q.insert(0, "n", g.size())
+    q["max"] = g.max()
+    total = pd.DataFrame([{"n": len(lag), **{f"p{int(c * 100)}": lag.quantile(c) for c in (0.5, 0.75, 0.9, 0.95, 0.97, 0.99)},
+                           "max": lag.max()}], index=pd.Index(["all"], name="role"))
+    return pd.concat([q, total])
+
+
+def flagged_by_threshold(cohort: pd.DataFrame, thresholds: Sequence[int] = POSTING_LAG_CANDIDATES) -> pd.DataFrame:
+    """Trials posted more than t days after registration, by role, for each candidate t."""
+    lag = posting_lag(cohort)
+    rows = {f"> {t} days": lag.gt(t).groupby(cohort["role"]).sum() for t in thresholds}
+    out = pd.DataFrame(rows).T
+    out["all"] = out.sum(axis=1)
+    out["all_share"] = out["all"] / len(cohort)
+    return out
+
+
 def lag_summary(match: pd.DataFrame, by: str | list[str]) -> pd.DataFrame:
     """Lag from first posting to the matched archive (days): n, matched, median, p90, max."""
     g = match.assign(lag=match["lag_days"].astype("float")).groupby(by)
@@ -289,7 +367,8 @@ def md(frame: pd.DataFrame, floatfmt: str = ".0f") -> str:
     return "\n".join(lines)
 
 
-def report(match: pd.DataFrame, cohort: pd.DataFrame, archives: Sequence[Archive], snapshot: str) -> str:
+def report(match: pd.DataFrame, cohort: pd.DataFrame, archives: Sequence[Archive], snapshot: str,
+           threshold_days: int | None = None) -> str:
     """Aggregate match statistics for docs/archive_matching.md (dates only, no labels)."""
     dates = [a.date for a in archives]
     m = match.merge(cohort[["nct_id", "registration_year", "study_first_posted_date",
@@ -332,6 +411,15 @@ def report(match: pd.DataFrame, cohort: pd.DataFrame, archives: Sequence[Archive
         md(pd.DataFrame([{"archive": a.date, "aact_id": a.aact_id, "listed_size": a.listed_size,
                           "serves": a.serves, "downloaded": a.downloaded} for a in needed]).set_index("archive"))
         + "\n",
+        ("## Registration to first posting (all cohort roles; delayed-posting flag)\n\n"
+        "Days from `study_first_submitted_date` to `study_first_posted_date`. A trial posted long after "
+        "registration has an archive copy far from registration. "
+        + (f"Matching v2 flags `delayed_posting` above {threshold_days} days (threshold proposed in "
+           "`configs/archive_view_v1.yaml`, not final). " if threshold_days is not None else "")
+        + "Dates only.\n"),
+        md(posting_lag_table(cohort)) + "\n",
+        "Trials over each candidate threshold, by role:\n",
+        md(flagged_by_threshold(cohort).rename_axis("threshold"), ".3f") + "\n",
     ]
     return "\n".join(out)
 
@@ -359,12 +447,20 @@ def main() -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     match.to_parquet(dest, index=False)
 
+    threshold = load_delayed_posting_threshold()
+    v2 = match_v2(match, cohort, threshold)
+    problems = validate_match_v2(v2, cohort, dates, threshold)
+    if problems:
+        raise SystemExit("archive match v2 breaks its contract; v2 not written:\n- " + "\n- ".join(problems))
+    dest_v2 = derived_dir() / f"{MATCH_TABLE_V2}.parquet"
+    v2.to_parquet(dest_v2, index=False)
+
     archives = refresh_downloads(set_needed(archives, match))
     write_catalog(archives)
-    text = report(match, cohort, archives, snapshot)
+    text = report(match, cohort, archives, snapshot, threshold)
     (DOCS_DIR / "archive_matching.md").write_text(text, encoding="utf-8", newline="\n")
     print(text)
-    print(f"\nWrote {dest}, {CATALOG_PATH} and {DOCS_DIR / 'archive_matching.md'}")
+    print(f"\nWrote {dest}, {dest_v2}, {CATALOG_PATH} and {DOCS_DIR / 'archive_matching.md'}")
 
 
 if __name__ == "__main__":

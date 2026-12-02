@@ -15,7 +15,7 @@ Data is kept out of git. Code reads it from `DATA_DIR`, set in `.env` (see `.env
 | Source | URL | Version | Access date | Terms |
 |---|---|---|---|---|
 | AACT flat-file snapshot (CTTI) | https://aact.ctti-clinicaltrials.org | Monthly archive of 2026-11-01 (`20261101_export_ctgov.zip`, 49 tables, SHA-256 in `configs/data_sources.yaml`) | 2026-11-25 | Free for academic, commercial and independent research, with citation ([CTTI citation policy](https://ctti-clinicaltrials.org/citation-policy/)) |
-| AACT monthly archives, 2017-2020 (CTTI) | https://aact.ctti-clinicaltrials.org | the archives listed in `configs/archives.yaml` (downloaded ones carry a SHA-256 there) | 2026-11-28 (2017-02-18 archive) | as for AACT above |
+| AACT monthly archives, 2017-2020 (CTTI) | https://aact.ctti-clinicaltrials.org | all 48 archives listed in `configs/archives.yaml`, 2017-01-05 to 2020-12-01, each with its size and SHA-256 there | 2026-11-28 to 2026-11-29 | as for AACT above |
 | ClinicalTrials.gov API v2 (U.S. National Library of Medicine) | https://clinicaltrials.gov/api/v2 | 2.0.5 | 2026-11-25 | Pending confirmation |
 | ClinicalTrials.gov record history | https://clinicaltrials.gov | not used: the history endpoints refuse scripted clients (see `docs/data_audit.md`) | 2026-11-27 | Pending confirmation |
 
@@ -51,15 +51,25 @@ uv run python -m trial_termination_risk.audit.run_audit --snapshot 2026-11-01
 uv run python -m trial_termination_risk.data.cohort_table
 ```
 
-Archive view (exploratory). Match the 2017-2019 trials to AACT monthly archives, check an archive against the pinned snapshot, and extract the matched trials' rows from a downloaded archive (zip extracted in `DATA_DIR/archives/<YYYYMMDD>/`):
+Archive view (exploratory). Match the 2017-2019 trials to AACT monthly archives, check the archives against the pinned snapshot and the mapping, extract the matched trials' rows, assemble the archive view and measure field drift on 2019 registrations. Each archive zip sits, as downloaded, in `DATA_DIR/archives/<YYYYMMDD>/`; it is only read, and only the needed tables are unpacked, to a temporary folder that is removed afterwards.
 
 ```bash
-# configs/archives.yaml, docs/archive_matching.md, DATA_DIR/derived/archive_match_v1.parquet
+# configs/archives.yaml (sizes, checksums), docs/archive_matching.md,
+# DATA_DIR/derived/archive_match_v1.parquet and archive_match_v2.parquet (delayed-posting flag)
 uv run python -m trial_termination_risk.archives.catalog
-# docs/archive_compatibility.md
+# docs/archive_compatibility.md: one archive against the pinned snapshot
 uv run python -m trial_termination_risk.archives.compat --archive 2017-02-18
-# DATA_DIR/archives/20170218/extracted/
-uv run python -m trial_termination_risk.archives.extract --archive 2017-02-18
+# docs/archive_vocabulary.md: values the mapping does not cover, across every needed archive
+uv run python -m trial_termination_risk.archives.vocab
+# docs/archive_membership.md: is a record posted on an archive's own date in it?
+uv run python -m trial_termination_risk.archives.membership --archive 2018-02-01
+# DATA_DIR/archives/<YYYYMMDD>/extracted/ for every needed archive, docs/archive_extraction.md.
+# Incremental: archives already extracted with the current mapping are skipped (--force redoes them).
+uv run python -m trial_termination_risk.archives.extract --all
+# DATA_DIR/derived/archive_view_v1/ (one parquet per table, plus coverage), docs/archive_view.md
+uv run python -m trial_termination_risk.archives.view
+# docs/drift_2019.md: archive view against the latest record, drift_dev (2019 registrations) only
+uv run python -m trial_termination_risk.archives.drift
 ```
 
 The cohort rule, labels and split are approved and described in [docs/methodology.md](docs/methodology.md). The table's columns and invariants are defined in `src/trial_termination_risk/data/schema.py`; nothing is written if the table breaks them. Tests that need the built table are skipped when it is absent.

@@ -17,11 +17,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/406/download
   needed: false
   serves: 0
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20170105_pipe-delimited-export.zip
+  bytes: 637073831
+  sha256: 7f43a4f4d4af8bb514623ebf0896332b18058c0340956daab3354f9610eaa1ea
+  tables: 43
 - date: '2017-02-18'
   aact_id: 419
   listed_size: 622 MB
@@ -41,11 +41,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/400/download
   needed: true
   serves: 72
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20170309_pipe-delimited-export.zip
+  bytes: 655657694
+  sha256: a39967570526eb1e6bdd9f7bfc32e8a670fe18567fab735790e415e859b992c0
+  tables: 40
 - date: '2017-04-03'
   aact_id: 413
   listed_size: 630 MB
@@ -53,11 +53,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/413/download
   needed: true
   serves: 95
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20170403_pipe-delimited-export.zip
+  bytes: 660148593
+  sha256: 6d9098f47aa8c2ef61b42784349bc1461bdcfb9bf22e9247ec2e52102d3f34a2
+  tables: 40
 - date: '2017-05-02'
   aact_id: 417
   listed_size: 647 MB
@@ -65,11 +65,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/417/download
   needed: true
   serves: 156
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20170502_pipe-delimited-export.zip
+  bytes: 678225330
+  sha256: c2fc653b513ce9b1e90e83edce7939dd745de0ad989907079b81b4ace8fd5ab5
+  tables: 40
 - date: '2017-06-13'
   aact_id: 412
   listed_size: 658 MB
@@ -77,11 +77,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/412/download
   needed: true
   serves: 180
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20170613_pipe-delimited_export.zip
+  bytes: 690256557
+  sha256: fae0e8a5c11f06cc8009edbeb6236d95dfea7e2f9157c7b9ac5828aaa689973c
+  tables: 40
 - date: '2017-07-03'
   aact_id: 370
   listed_size: 669 MB
@@ -89,11 +89,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/370/download
   needed: true
   serves: 116
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20170703_pipe-delimited-export.zip
+  bytes: 701550053
+  sha256: 52d13f94dfc1482fb119594099bd26bdac3e0beba92626d784183ab50fbe4419
+  tables: 40
 - date: '2017-08-11'
   aact_id: 409
   listed_size: 679 MB
@@ -101,11 +101,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/409/download
   needed: true
   serves: 169
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20170811_pipe-delimited-export.zip
+  bytes: 711800997
+  sha256: d257220c8dfe48d92c6341398d988947d9485435648a80f2e7e1cdb2c01b3790
+  tables: 40
 - date: '2017-09-06'
   aact_id: 365
   listed_size: 695 MB
@@ -113,11 +113,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/365/download
   needed: true
   serves: 106
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20170906_pipe-delimited-export.zip
+  bytes: 728346231
+  sha256: 50c7345887ec6ba3bac6ccead717ff88a5692c9d9437a724684e55343331502b
+  tables: 40
 - date: '2017-10-17'
   aact_id: 376
   listed_size: 706 MB
@@ -125,11 +125,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/376/download
   needed: true
   serves: 155
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20171017_pipe-delimited-export.zip
+  bytes: 740362053
+  sha256: b9604f8775282c00b4c530e0fb5cb5f7c0d19774e0ccca27fcd80265ce553d1a
+  tables: 40
 - date: '2017-11-02'
   aact_id: 397
   listed_size: 711 MB
@@ -137,11 +137,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/397/download
   needed: true
   serves: 85
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20171102_pipe-delimited-export.zip
+  bytes: 745922962
+  sha256: 9253aab612ea9687b9f6f2d3c8d9e82acabd6e5064e84f46dc23946200e5892b
+  tables: 40
 - date: '2017-12-17'
   aact_id: 420
   listed_size: 727 MB
@@ -149,11 +149,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/420/download
   needed: true
   serves: 249
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20171217_pipe-delimited-export.zip
+  bytes: 762204530
+  sha256: 5300f86f18e472d29d77af989a35cce74cf844e53bd7a7a78ab9f2ac3e646aa2
+  tables: 40
 - date: '2018-01-11'
   aact_id: 396
   listed_size: 734 MB
@@ -161,11 +161,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/396/download
   needed: true
   serves: 97
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20180111_pipe-delimited-export.zip
+  bytes: 769436832
+  sha256: f292a3d16b3f38f5652fd984e47369796f0fee84b88d2d2b632ab7614a866d8b
+  tables: 40
 - date: '2018-02-01'
   aact_id: 408
   listed_size: 739 MB
@@ -173,11 +173,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/408/download
   needed: true
   serves: 94
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20180201_pipe-delimited-export.zip
+  bytes: 775359480
+  sha256: 35af8f416e469e4412319191a1e1f2c57a746438cf14ea233c21e0f7cd185795
+  tables: 40
 - date: '2018-03-14'
   aact_id: 390
   listed_size: 754 MB
@@ -185,11 +185,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/390/download
   needed: true
   serves: 227
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20180314_pipe-delimited-export.zip
+  bytes: 791112106
+  sha256: 019b879bdb4af19cc5d19e4a17dffd54c09ce83b6d23135ca9a2c82e613cdffa
+  tables: 40
 - date: '2018-04-01'
   aact_id: 379
   listed_size: 758 MB
@@ -197,11 +197,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/379/download
   needed: true
   serves: 76
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20180401_pipe-delimited-export.zip
+  bytes: 795265687
+  sha256: e348f1b72638fe64e7cf795fe22aae06d2a5e69b3025aced5dd9ecdbe08bfb55
+  tables: 40
 - date: '2018-05-01'
   aact_id: 422
   listed_size: 768 MB
@@ -209,11 +209,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/422/download
   needed: true
   serves: 119
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20180501_pipe-delimited-export.zip
+  bytes: 805177085
+  sha256: 6cbc02c07a9ce8bc1fd905b3e4e9e8be61c8095458f22737b20dd4d34e06ac4c
+  tables: 40
 - date: '2018-06-01'
   aact_id: 414
   listed_size: 775 MB
@@ -221,11 +221,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/414/download
   needed: true
   serves: 145
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20180601_pipe-delimited-export.zip
+  bytes: 812590584
+  sha256: 995d9188a169a39fb6bf74990b8042697f95f5fe8add0414cda7c28f926e2995
+  tables: 42
 - date: '2018-07-01'
   aact_id: 415
   listed_size: 785 MB
@@ -233,11 +233,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/415/download
   needed: true
   serves: 184
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20180701_pipe-delimited-export.zip
+  bytes: 822800031
+  sha256: 856ea4a24224a1f91fb844ebdc8ec10cebfaab84167ac69267929f054729f06b
+  tables: 42
 - date: '2018-08-01'
   aact_id: 369
   listed_size: 795 MB
@@ -245,11 +245,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/369/download
   needed: true
   serves: 172
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20180801_pipe-delimited-export.zip
+  bytes: 833820703
+  sha256: 351434f82aa05e7eb59a9b1f362482424cab4bb000454697a92563fb0214a300
+  tables: 42
 - date: '2018-09-01'
   aact_id: 378
   listed_size: 808 MB
@@ -257,11 +257,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/378/download
   needed: true
   serves: 205
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20180901_pipe-delimited-export.zip
+  bytes: 847151707
+  sha256: dfd02e20d48b3d990ffb05c0619812e9121dbcff641f54980872591c6b0c1529
+  tables: 42
 - date: '2018-10-01'
   aact_id: 394
   listed_size: 817 MB
@@ -269,11 +269,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/394/download
   needed: true
   serves: 151
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20181001_pipe-delimited-export.zip
+  bytes: 856909221
+  sha256: f33c11379ef70866daa4b1c37da884e3e11fd7c3c1b8589e1acc800c538d0dd8
+  tables: 43
 - date: '2018-11-01'
   aact_id: 367
   listed_size: 829 MB
@@ -281,11 +281,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/367/download
   needed: true
   serves: 176
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20181101_pipe-delimited-export.zip
+  bytes: 869062120
+  sha256: 71393f8abea1c7136d16f472a126850a198842eb2de89926f7e3fb3b9acc68a1
+  tables: 43
 - date: '2018-12-01'
   aact_id: 395
   listed_size: 839 MB
@@ -293,11 +293,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/395/download
   needed: true
   serves: 172
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20181201_pipe-delimited-export.zip
+  bytes: 879901833
+  sha256: 810de356a640d9174864b48aca8c22059b381c3b1f53fcada08669a632c35000
+  tables: 43
 - date: '2019-01-01'
   aact_id: 393
   listed_size: 849 MB
@@ -305,11 +305,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/393/download
   needed: true
   serves: 135
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20190101_pipe-delimited-export.zip
+  bytes: 890012894
+  sha256: 0e874c8ab108d37a3eebfea99c3d8803fd884d0aa35cd2146a53eac7d67282c0
+  tables: 43
 - date: '2019-02-01'
   aact_id: 373
   listed_size: 860 MB
@@ -317,11 +317,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/373/download
   needed: true
   serves: 171
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20190201_pipe-delimited-export.zip
+  bytes: 902250841
+  sha256: d5d6ddd8e27a8b2b98d3f23e2749980c75fd1a664dd1d8033094f15f560a148a
+  tables: 43
 - date: '2019-03-01'
   aact_id: 364
   listed_size: 871 MB
@@ -329,11 +329,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/364/download
   needed: true
   serves: 151
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20190301_pipe-delimited-export.zip
+  bytes: 913810593
+  sha256: 1f9c3af4de9c63adfe0adfaeadd2d13ead8677af06de413548a6c087955bdd6d
+  tables: 43
 - date: '2019-04-01'
   aact_id: 401
   listed_size: 883 MB
@@ -341,11 +341,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/401/download
   needed: true
   serves: 167
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20190401_pipe-delimited-export.zip
+  bytes: 926109405
+  sha256: 629db491553ad34ddffbba6e352193bef82d0e401c39a3ca0421d3c67390be44
+  tables: 44
 - date: '2019-05-01'
   aact_id: 361
   listed_size: 895 MB
@@ -353,11 +353,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/361/download
   needed: true
   serves: 167
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20190501_pipe-delimited-export.zip
+  bytes: 938877863
+  sha256: d429ba7c8ee1e64f505c86735a0a17164bf1cd897e619d399261ef4f49c81504
+  tables: 44
 - date: '2019-06-01'
   aact_id: 372
   listed_size: 907 MB
@@ -365,11 +365,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/372/download
   needed: true
   serves: 163
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20190601_pipe-delimited-export.zip
+  bytes: 950630300
+  sha256: 4e2087389bfa1f78336966d0acef1e0476f2725a8578f1eafdaaf23c6a5c45f5
+  tables: 44
 - date: '2019-07-01'
   aact_id: 403
   listed_size: 918 MB
@@ -377,11 +377,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/403/download
   needed: true
   serves: 143
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20190701_pipe-delimited-export.zip
+  bytes: 962300870
+  sha256: 904bfd891d30f60ff02097cfba8769bbcffdc8b7831109a876891027a57e1a01
+  tables: 44
 - date: '2019-08-01'
   aact_id: 392
   listed_size: 930 MB
@@ -389,11 +389,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/392/download
   needed: true
   serves: 150
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20190801_pipe-delimited-export.zip
+  bytes: 975235926
+  sha256: cd1b792e3484afd6c454e0a159fd3ec3352b0d81321d49ed548e5c634cf7d5fa
+  tables: 45
 - date: '2019-09-01'
   aact_id: 362
   listed_size: 941 MB
@@ -401,11 +401,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/362/download
   needed: true
   serves: 147
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20190901_pipe-delimited-export.zip
+  bytes: 987107981
+  sha256: 822bb7a2b1254fb219409796ec44b643a223662020f3d04ffe6d7fdfe70d36fc
+  tables: 44
 - date: '2019-10-01'
   aact_id: 416
   listed_size: 953 MB
@@ -413,11 +413,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/416/download
   needed: true
   serves: 143
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20191001_pipe-delimited-export.zip
+  bytes: 998808750
+  sha256: 55c3f9a447f7ec43eb7f6ff5cdd8a60e0c1f186fa50a3b81b9ab267a2114f94e
+  tables: 44
 - date: '2019-11-01'
   aact_id: 386
   listed_size: 965 MB
@@ -425,11 +425,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/386/download
   needed: true
   serves: 135
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20191101_pipe-delimited-export.zip
+  bytes: 1011609833
+  sha256: c2c0b3c140c10f3242603b4435dbd000325853cec7f6c3f1586667e185a465ce
+  tables: 44
 - date: '2019-12-01'
   aact_id: 381
   listed_size: 973 MB
@@ -437,11 +437,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/381/download
   needed: true
   serves: 156
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20191201_pipe-delimited-export.zip
+  bytes: 1020594301
+  sha256: 18d994c7dfbbaec195c029ad8bdc0dacaa250d0ed47ee1e5e0ba2a7e99486221
+  tables: 44
 - date: '2020-01-01'
   aact_id: 377
   listed_size: 985 MB
@@ -449,11 +449,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/377/download
   needed: true
   serves: 130
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20200101_pipe-delimited-export.zip
+  bytes: 1032633893
+  sha256: 84e4f5413f750745ac99b45679234a45aeafc9b249075cf33f75dfdf2bc5b6bb
+  tables: 44
 - date: '2020-02-01'
   aact_id: 368
   listed_size: 997 MB
@@ -461,11 +461,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/368/download
   needed: true
   serves: 28
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20200201_pipe-delimited-export.zip
+  bytes: 1045264748
+  sha256: e7bcd3b7ac18804647a62541fa9cc749cdcc29a56ba566559b0ceeb45b8d480c
+  tables: 44
 - date: '2020-03-01'
   aact_id: 387
   listed_size: 1009 MB
@@ -473,11 +473,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/387/download
   needed: true
   serves: 2
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20200301_pipe-delimited-export.zip
+  bytes: 1058390335
+  sha256: a6a8561da58b2dbe96d8df6cf75403229448232eb251fa4cdbb92755b8282962
+  tables: 44
 - date: '2020-04-01'
   aact_id: 363
   listed_size: 1021 MB
@@ -485,11 +485,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/363/download
   needed: true
   serves: 4
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20200401_pipe-delimited-export.zip
+  bytes: 1070813648
+  sha256: be3e50e0a9892fd31afea8594816b0995a8f3cc8416cdaf7eaaa5201901ff3c8
+  tables: 44
 - date: '2020-05-01'
   aact_id: 411
   listed_size: 1.0 GB
@@ -497,11 +497,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/411/download
   needed: true
   serves: 2
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20200501_pipe-delimited-export.zip
+  bytes: 1082139197
+  sha256: a961d91ee0f9fea11d7fd694c1b46b0152e8bc1b1928461db26eaab9249a0b8d
+  tables: 44
 - date: '2020-06-01'
   aact_id: 380
   listed_size: 1.0 GB
@@ -509,11 +509,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/380/download
   needed: true
   serves: 2
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20200601_pipe-delimited-export.zip
+  bytes: 1093422994
+  sha256: 8da74f96b2acdf4a0ac57bff240aa5958ee265efd9ec0ba66967ba34a9d419f5
+  tables: 45
 - date: '2020-07-01'
   aact_id: 399
   listed_size: 1.0 GB
@@ -521,11 +521,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/399/download
   needed: true
   serves: 1
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20200701_pipe-delimited-export.zip
+  bytes: 1106526846
+  sha256: 7d64026136995633a50ba219d210b0211ecc74363248ec37ade615a01d09f0ee
+  tables: 45
 - date: '2020-08-01'
   aact_id: 405
   listed_size: 1.0 GB
@@ -533,11 +533,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/405/download
   needed: false
   serves: 0
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20200801_pipe-delimited-export.zip
+  bytes: 1119920070
+  sha256: 56287d1c144cd61e48605c01f6fd7310520806b82e3eb44795eb61021858c249
+  tables: 45
 - date: '2020-09-01'
   aact_id: 402
   listed_size: 1.1 GB
@@ -545,11 +545,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/402/download
   needed: true
   serves: 1
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20200901_pipe-delimited-export.zip
+  bytes: 1132086431
+  sha256: e6cf606b6348dc29f686cf026dbd7aa8de64687504684a433225840492c82c6e
+  tables: 45
 - date: '2020-10-01'
   aact_id: 371
   listed_size: 1.1 GB
@@ -557,11 +557,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/371/download
   needed: false
   serves: 0
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20201001_pipe-delimited-export.zip
+  bytes: 1145147691
+  sha256: f0d70fc6dfccceef6535408f07873399856a3e8c1a4095e0d082e36e491bc825
+  tables: 47
 - date: '2020-11-01'
   aact_id: 384
   listed_size: 1.1 GB
@@ -569,11 +569,11 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/384/download
   needed: true
   serves: 1
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20201101_pipe-delimited-export.zip
+  bytes: 1158821031
+  sha256: 6cd1431f55f14c4a0c6457cb03c63cbe9319b30e3b3ad4af8ed0137e5087c8cc
+  tables: 46
 - date: '2020-12-01'
   aact_id: 391
   listed_size: 1.1 GB
@@ -581,8 +581,8 @@ archives:
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/391/download
   needed: true
   serves: 1
-  downloaded: false
-  zip_file: null
-  bytes: null
-  sha256: null
-  tables: null
+  downloaded: true
+  zip_file: 20201201_pipe-delimited-export.zip
+  bytes: 1170739957
+  sha256: cc48ab47ba6a8e81fd855300d7ee843c08f6d9f7663752f9c93b26012fa47662
+  tables: 46
