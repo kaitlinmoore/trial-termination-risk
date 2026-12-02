@@ -180,13 +180,21 @@ def best_candidate(table: pd.DataFrame) -> int:
 
 
 def git_commit() -> dict:
+    """HEAD, and whether code or inputs differ from it (`dirty`).
+
+    `dirty` looks at tracked and untracked files under src/ and configs/ plus the
+    dependency files, leaving out the outputs this step writes itself
+    (`configs/models_v1.yaml`, generated docs), which differ from HEAD by design.
+    """
     def run(*args: str) -> str:
         try:
             return subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True,
                                   check=True).stdout.strip()
         except (OSError, subprocess.CalledProcessError):
             return ""
-    return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain"))}
+    changed = run("status", "--porcelain", "--", "src", "configs", "pyproject.toml", "uv.lock",
+                  ":(exclude)configs/models_v1.yaml")
+    return {"commit": run("rev-parse", "HEAD"), "dirty": bool(changed)}
 
 
 def data_versions(d: Dictionary) -> dict:
