@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from trial_termination_risk.data.cohort import (
+    canonical,
     canonical_phase,
     canonical_status,
     filter_cohort,
@@ -37,10 +38,27 @@ def candidates() -> pd.DataFrame:
         (None, None),
         ("", None),
         (float("nan"), None),
+        (pd.NA, None),
     ],
 )
 def test_canonical_phase(raw, expected):
     assert canonical_phase(raw) == expected
+
+
+@pytest.mark.parametrize("missing", [None, float("nan"), pd.NA, pd.NaT])
+def test_canonical_forms_keep_missing_values_missing(missing):
+    # pd.NA comes from nullable parquet columns; it must not become the text "<NA>".
+    assert canonical(missing) is None
+    assert canonical_status(missing) is None
+    assert canonical_phase(missing) is None
+
+
+def test_canonical_on_a_nullable_string_series():
+    # Before the fix, the missing value became the text "<NA>" and looked like a category.
+    s = pd.Series(["industry", pd.NA, " Other "], dtype="string")
+    out = s.astype(object).map(canonical)
+    assert out[0] == "INDUSTRY" and out[2] == "OTHER"
+    assert pd.isna(out[1]) and "<NA>" not in set(out.dropna())
 
 
 def test_filter_matches_expected_rows(candidates):
