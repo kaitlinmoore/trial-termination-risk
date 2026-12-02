@@ -1,0 +1,100 @@
+# Synthetic records for the feature-builder tests: the same trials in two views, in the
+# archive view's layout and canonical values. All text is invented. Trials:
+#   NCT90000001  in both views; most fields change between them (a typical drift case);
+#                criteria written in the archive layout (~ breaks, wrapped, "-" bullets)
+#                and in the latest layout (* bullets, escapes) with identical content.
+#   NCT90000002  latest view only (a training trial); numbered criteria with an escape,
+#                ages in months, no MeSH terms, no collaborators, month-only dates.
+#   NCT90000003  in both views; archive phase outside the cohort rule, no criteria text
+#                in the archive, a pooled MeSH heading.
+latest:
+  studies:
+    - {nct_id: NCT90000001, study_first_submitted_date: "2019-02-01", study_type: INTERVENTIONAL, phase: PHASE2,
+       start_date: "2019-04-15", start_date_type: ACTUAL, primary_completion_date: "2021-01-10",
+       primary_completion_date_type: ACTUAL, completion_date: "2021-03-01", completion_date_type: ACTUAL,
+       enrollment: 87, enrollment_type: ACTUAL, number_of_arms: 2, has_dmc: t, is_fda_regulated_drug: f,
+       is_fda_regulated_device: f, start_date_month_only: false, primary_completion_date_month_only: false}
+    - {nct_id: NCT90000002, study_first_submitted_date: "2012-05-01", study_type: INTERVENTIONAL, phase: PHASE2/PHASE3,
+       start_date: "2012-06-30", start_date_type: ACTUAL, primary_completion_date: "2014-03-31",
+       primary_completion_date_type: ACTUAL, enrollment: 240, enrollment_type: ACTUAL, number_of_arms: 3,
+       has_dmc: f, start_date_month_only: true, primary_completion_date_month_only: true}
+    - {nct_id: NCT90000003, study_first_submitted_date: "2019-07-01", study_type: INTERVENTIONAL, phase: PHASE2,
+       start_date: "2019-08-01", primary_completion_date: "2020-01-31", enrollment: 30, enrollment_type: ESTIMATED,
+       number_of_arms: 1, start_date_month_only: false, primary_completion_date_month_only: true}
+  sponsors:
+    - {nct_id: NCT90000001, agency_class: INDUSTRY, lead_or_collaborator: lead, name: Example Pharma Inc.}
+    - {nct_id: NCT90000001, agency_class: NIH, lead_or_collaborator: collaborator, name: A Federal Institute}
+    - {nct_id: NCT90000001, agency_class: OTHER_GOV, lead_or_collaborator: collaborator, name: A Ministry}
+    - {nct_id: NCT90000002, agency_class: INDUSTRY, lead_or_collaborator: lead, name: Other Biotech Ltd}
+    - {nct_id: NCT90000003, agency_class: INDUSTRY, lead_or_collaborator: lead, name: Example Pharma Inc.}
+  designs:
+    - {nct_id: NCT90000001, allocation: RANDOMIZED, intervention_model: PARALLEL, primary_purpose: TREATMENT, masking: DOUBLE}
+    - {nct_id: NCT90000002, allocation: RANDOMIZED, intervention_model: PARALLEL, primary_purpose: PREVENTION, masking: NONE}
+    - {nct_id: NCT90000003, allocation: NA, intervention_model: SINGLE_GROUP, primary_purpose: TREATMENT, masking: NONE}
+  interventions:
+    - {nct_id: NCT90000001, intervention_type: DRUG}
+    - {nct_id: NCT90000001, intervention_type: OTHER}
+    - {nct_id: NCT90000001, intervention_type: DRUG}
+    - {nct_id: NCT90000002, intervention_type: BIOLOGICAL}
+    - {nct_id: NCT90000003, intervention_type: DRUG}
+  browse_conditions:
+    - {nct_id: NCT90000001, mesh_term: Lung Neoplasms}
+    - {nct_id: NCT90000001, mesh_term: Neoplasms}
+    - {nct_id: NCT90000001, mesh_term: Respiratory Tract Diseases}
+    - {nct_id: NCT90000003, mesh_term: Wounds and Injuries}
+  countries:
+    - {nct_id: NCT90000001, name: United States, removed: f}
+    - {nct_id: NCT90000001, name: Canada, removed: t}
+    - {nct_id: NCT90000001, name: Germany, removed: f}
+    - {nct_id: NCT90000002, name: France, removed: f}
+  facilities:
+    - {nct_id: NCT90000001, status: null, city: A, country: United States}
+    - {nct_id: NCT90000001, status: null, city: B, country: United States}
+    - {nct_id: NCT90000001, status: null, city: C, country: Germany}
+    - {nct_id: NCT90000001, status: null, city: D, country: Germany}
+    - {nct_id: NCT90000001, status: null, city: E, country: Germany}
+    - {nct_id: NCT90000002, status: null, city: F, country: France}
+  eligibilities:
+    - {nct_id: NCT90000001, gender: ALL, minimum_age: 18 Years, maximum_age: N/A, healthy_volunteers: f,
+       criteria: "Inclusion Criteria:~* Adults aged 18 years or older with a confirmed diagnosis of the condition under study and adequate organ function.~* Able to give written informed consent.~~Exclusion Criteria:~* Prior treatment with any investigational agent within 30 days.~* Pregnancy or breastfeeding.~* Known allergy to the study drug."}
+    - {nct_id: NCT90000002, gender: FEMALE, minimum_age: 6 Months, maximum_age: 17 Years, healthy_volunteers: t,
+       criteria: "Inclusion Criteria:~~1\\. Age 6 months to 17 years.~2\\. Body weight \\[kg\\] within the normal range.~~Exclusion Criteria:~~1\\. Any chronic disease."}
+    - {nct_id: NCT90000003, gender: MALE, minimum_age: 40 Years, maximum_age: 75 Years, healthy_volunteers: f,
+       criteria: "Inclusion Criteria:~* Men aged 40 to 75.~Exclusion Criteria:~* None listed here."}
+  design_groups: []
+  calculated_values: []
+
+archive:
+  studies:
+    - {nct_id: NCT90000001, study_first_submitted_date: "2019-02-01", study_type: INTERVENTIONAL, phase: PHASE2,
+       start_date: "2019-03-31", start_date_type: ESTIMATED, primary_completion_date: "2020-06-30",
+       primary_completion_date_type: ESTIMATED, completion_date: "2020-12-31", completion_date_type: ESTIMATED,
+       enrollment: 100, enrollment_type: ESTIMATED, number_of_arms: 2, has_dmc: null, is_fda_regulated_drug: null,
+       is_fda_regulated_device: null, start_date_month_only: true, primary_completion_date_month_only: true}
+    - {nct_id: NCT90000003, study_first_submitted_date: "2019-07-01", study_type: INTERVENTIONAL, phase: PHASE1/PHASE2,
+       start_date: "2019-07-31", primary_completion_date: "2020-01-31", enrollment: 24, enrollment_type: ESTIMATED,
+       number_of_arms: 1, start_date_month_only: true, primary_completion_date_month_only: true}
+  sponsors:
+    - {nct_id: NCT90000001, agency_class: INDUSTRY, lead_or_collaborator: lead, name: Example Pharma}
+    - {nct_id: NCT90000003, agency_class: INDUSTRY, lead_or_collaborator: lead, name: Example Pharma}
+  designs:
+    - {nct_id: NCT90000001, allocation: null, intervention_model: PARALLEL, primary_purpose: TREATMENT, masking: DOUBLE}
+    - {nct_id: NCT90000003, allocation: NA, intervention_model: SINGLE_GROUP, primary_purpose: TREATMENT, masking: NONE}
+  interventions:
+    - {nct_id: NCT90000001, intervention_type: DRUG}
+    - {nct_id: NCT90000003, intervention_type: DRUG}
+  browse_conditions:
+    - {nct_id: NCT90000001, mesh_term: Lung Diseases}
+  countries:
+    - {nct_id: NCT90000001, name: United States, removed: f}
+    - {nct_id: NCT90000001, name: Canada, removed: f}
+  facilities:
+    - {nct_id: NCT90000001, status: null, city: A, country: United States}
+    - {nct_id: NCT90000001, status: null, city: G, country: Canada}
+  eligibilities:
+    - {nct_id: NCT90000001, gender: ALL, minimum_age: 18 Years, maximum_age: N/A, healthy_volunteers: f,
+       criteria: "~        Inclusion Criteria:~~          -  Adults aged 18 years or older with a confirmed diagnosis of~             the condition under study and adequate organ function.~~          -  Able to give written informed consent.~~        Exclusion Criteria:~~          -  Prior treatment with any investigational agent within 30~             days.~~          -  Pregnancy or breastfeeding.~~          -  Known allergy to the study drug.~        "}
+    - {nct_id: NCT90000003, gender: MALE, minimum_age: 40 Years, maximum_age: 70 Years, healthy_volunteers: f,
+       criteria: null}
+  design_groups: []
+  calculated_values: []
