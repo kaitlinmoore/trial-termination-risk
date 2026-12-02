@@ -55,7 +55,9 @@ Archive view (exploratory). Match the 2017-2019 trials to AACT monthly archives,
 
 ```bash
 # configs/archives.yaml (sizes, checksums), docs/archive_matching.md,
-# DATA_DIR/derived/archive_match_v1.parquet and archive_match_v2.parquet (delayed-posting flag)
+# DATA_DIR/derived/archive_match_v1.parquet, archive_match_v2.parquet (delayed-posting flag)
+# and archive_match_v3.parquet (first archive after posting that holds the record; reads
+# each archive's nct_ids once and caches them in DATA_DIR/archives/<YYYYMMDD>/record_index/)
 uv run python -m trial_termination_risk.archives.catalog
 # docs/archive_compatibility.md: one archive against the pinned snapshot
 uv run python -m trial_termination_risk.archives.compat --archive 2017-02-18
@@ -64,12 +66,15 @@ uv run python -m trial_termination_risk.archives.vocab
 # docs/archive_membership.md: is a record posted on an archive's own date in it?
 uv run python -m trial_termination_risk.archives.membership --archive 2018-02-01
 # DATA_DIR/archives/<YYYYMMDD>/extracted/ for every needed archive, docs/archive_extraction.md.
-# Incremental: archives already extracted with the current mapping are skipped (--force redoes them).
+# Follows the match named in configs/archive_view_v2.yaml. Incremental: archives already
+# extracted with the current mapping and trial set are skipped (--force redoes them).
 uv run python -m trial_termination_risk.archives.extract --all
-# DATA_DIR/derived/archive_view_v1/ (one parquet per table, plus coverage), docs/archive_view.md
+# DATA_DIR/derived/archive_view_v2/ (one parquet per table, plus coverage), docs/archive_view.md
 uv run python -m trial_termination_risk.archives.view
 # docs/drift_2019.md: archive view against the latest record, drift_dev (2019 registrations) only
 uv run python -m trial_termination_risk.archives.drift
+# docs/cohort_filter_drift.md: cohort-filter drift in both directions on 2019 registrations
+uv run python -m trial_termination_risk.archives.cohort_drift
 ```
 
 The cohort rule, labels and split are approved and described in [docs/methodology.md](docs/methodology.md). The table's columns and invariants are defined in `src/trial_termination_risk/data/schema.py`; nothing is written if the table breaks them. Tests that need the built table are skipped when it is absent.
