@@ -5,7 +5,8 @@ doubles, halves or is filled in later; a month-only start date that gets its day
 change at day precision, not at month precision); a completion date that slips by a
 year; a sponsor class that splits from OTHER to OTHER_GOV (no change on the coarse
 grouping); a collaborator added later; more sites; and criteria text that changes only
-in whitespace for one trial and in content for another.
+in whitespace for one trial and in content for another; and a secondary outcome added
+later to one trial, while another trial lists no outcomes in either view.
 """
 
 import pandas as pd
@@ -41,8 +42,10 @@ def _tables() -> dict[str, pd.DataFrame]:
     elig = pd.DataFrame({"nct_id": IDS, "gender": "ALL", "minimum_age": "18 Years", "maximum_age": None,
                          "healthy_volunteers": "f",
                          "criteria": ["Inclusion: adults.", "Inclusion: adults.", "Inclusion: x.", None]})
+    outcomes = pd.DataFrame({"nct_id": ["NCT1", "NCT1", "NCT1", "NCT2", "NCT2", "NCT3"],
+                             "outcome_type": ["primary", "secondary", "other", "primary", "primary", "primary"]})
     return {"studies": studies, "sponsors": sponsors, "designs": designs, "interventions": interventions,
-            "facilities": facilities, "countries": countries, "eligibilities": elig}
+            "facilities": facilities, "countries": countries, "eligibilities": elig, "design_outcomes": outcomes}
 
 
 @pytest.fixture
@@ -59,6 +62,8 @@ def views():
     b["sponsors"] = pd.concat([sp, pd.DataFrame({"nct_id": ["NCT2"], "agency_class": ["NIH"],
                                                  "lead_or_collaborator": ["collaborator"], "name": ["y"]})])
     b["facilities"] = pd.DataFrame({"nct_id": ["NCT1"] * 4 + ["NCT2"]})  # NCT1: 2 -> 4 sites
+    b["design_outcomes"] = pd.concat([b["design_outcomes"], pd.DataFrame(
+        {"nct_id": ["NCT1"], "outcome_type": ["secondary"]})])  # NCT1: 1 -> 2 secondary outcomes
     b["eligibilities"]["criteria"] = ["Inclusion:   adults. ", "Inclusion: adults and teens.", "Inclusion: x.", None]
     return drift.trial_fields(a, IDS), drift.trial_fields(b, IDS)
 
@@ -90,6 +95,17 @@ def test_numeric_ratios(views):
     assert e["median_ratio_latest_to_archive"] == pytest.approx(1.25)  # median of 2.0 and 0.5
     assert e["material_share"] == pytest.approx(0.5)
     assert t.loc["number_of_sites", "median_ratio_latest_to_archive"] == pytest.approx(2.0)
+
+
+def test_outcome_counts(views):
+    a, b = views
+    # "other" outcomes are not counted; a trial with no outcome rows counts 0.
+    assert a.loc["NCT1", "primary_outcome_count"] == 1 and a.loc["NCT1", "secondary_outcome_count"] == 1
+    assert a.loc["NCT2", "primary_outcome_count"] == 2 and a.loc["NCT4", "primary_outcome_count"] == 0
+    t = drift.drift_table(a, b)
+    assert t.loc["primary_outcome_count", "changed"] == 0
+    assert t.loc["secondary_outcome_count", "changed"] == 1
+    assert t.loc["secondary_outcome_count", "median_ratio_latest_to_archive"] == pytest.approx(2.0)
 
 
 def test_dates_that_move(views):

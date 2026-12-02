@@ -88,6 +88,28 @@ def test_unmapped_value_stops_extraction(tmp_path):
         extract.extract_archive("2017-02-18", WANTED, folder, tmp_path / "out")
 
 
+def test_design_outcomes_keep_only_the_outcome_type(extracted):
+    stats, tables = extracted
+    o = tables["design_outcomes"]
+    # No measure, time frame, population or description text leaves the archive.
+    assert list(o.columns) == ["nct_id", "outcome_type", "archive_date", "mapping_version"]
+    assert sorted(o.loc[o["nct_id"] == "NCT90000001", "outcome_type"]) == ["other", "primary", "secondary",
+                                                                            "secondary"]
+    assert stats["tables"]["design_outcomes"] == {**stats["tables"]["design_outcomes"], "rows": 6, "trials": 2}
+
+
+def test_unknown_outcome_type_stops_extraction(tmp_path):
+    folder = tmp_path / "archive"
+    folder.mkdir()
+    for p in FIXTURE.glob("*.txt"):
+        (folder / p.name).write_text(p.read_text(encoding="utf-8"), encoding="utf-8")
+    outcomes = folder / "design_outcomes.txt"
+    outcomes.write_text(outcomes.read_text(encoding="utf-8").replace("|other|", "|Other Pre-specified|"),
+                        encoding="utf-8")
+    with pytest.raises(mapping.UnmappedValues, match="outcome_type"):
+        extract.extract_archive("2017-02-18", WANTED, folder, tmp_path / "out")
+
+
 def test_select_columns_reads_old_names():
     read, missing = extract.select_columns("studies", ["nct_id", "first_received_date", "phase", "start_month_year"])
     assert "first_received_date" in read and "start_month_year" in read

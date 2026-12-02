@@ -36,7 +36,7 @@ def tables(feature_views, history):
     latest = view_features(feature_views["latest"], ["NCT90000001", "NCT90000002", "NCT90000003"], browse,
                            history, D, "latest", SNAPSHOT)
     archive = view_features(feature_views["archive"], ["NCT90000001", "NCT90000003"], browse, history, D,
-                            "archive", SNAPSHOT, "archive_view_v2", "archive_match_v3")
+                            "archive", SNAPSHOT, "archive_view_v3", "archive_match_v3")
     return latest, archive
 
 
@@ -110,6 +110,22 @@ def rate_above_one(df):
     df.loc[0, "sponsor_prior_termination_rate"] = 1.5
 
 
+def outcome_count_null_without_indicator(df):
+    df.loc[0, "secondary_outcome_count"] = pd.NA  # this trial lists outcomes
+
+
+def negative_outcome_count(df):
+    df.loc[0, "primary_outcome_count"] = -1
+
+
+def missing_outcome_column(df):
+    del df["secondary_outcome_count"]
+
+
+def wrong_feature_version(df):
+    df["feature_version"] = "features_v1"
+
+
 BREAKERS = [
     (dup_id, "not unique"),
     (label_column, "label, status or why_stopped"),
@@ -122,6 +138,10 @@ BREAKERS = [
     (object_dtype, "is not string"),
     (wrong_view, "view column"),
     (rate_above_one, "above 1"),
+    (outcome_count_null_without_indicator, "null exactly when outcomes_none_listed"),
+    (negative_outcome_count, "below 0"),
+    (missing_outcome_column, "missing ['secondary_outcome_count']"),
+    (wrong_feature_version, "feature_version is not features_v2"),
 ]
 
 
@@ -131,6 +151,18 @@ def test_each_break_is_caught(tables, breaker, message):
     breaker(df)
     problems = schema.validate(df, D, "latest")
     assert any(message in p for p in problems), problems
+
+
+def test_v2_tables_carry_outcome_counts_and_the_fda_flags(tables):
+    latest, archive = (t.set_index("nct_id") for t in tables)
+    assert set(latest["feature_version"]) == {"features_v2"}
+    # Outcome counts differ between views like any view feature; no outcome text is stored.
+    assert latest.loc["NCT90000001", "secondary_outcome_count"] == 3
+    assert archive.loc["NCT90000001", "secondary_outcome_count"] == 1
+    assert latest.loc["NCT90000002", "outcomes_none_listed"]
+    assert not [c for c in latest.columns if "measure" in c or "description" in c]
+    # The FDA flags stay in the tables even though no feature set reads them.
+    assert {"is_fda_regulated_drug", "is_fda_regulated_device"} <= set(latest.columns)
 
 
 def test_column_order_is_part_of_the_contract(tables):

@@ -1,9 +1,10 @@
 """Per-trial flags for the held-out sensitivities and strata (held-out and drift_dev trials).
 
-`heldout_flags_v1.parquet`, one row per trial matched for the archive view (keyed on
+`heldout_flags_v<N>.parquet` (named after the feature version; v2 reads archive view v3),
+one row per trial matched for the archive view (keyed on
 `nct_id`, a side table: the cohort table is never changed):
 
-- `has_archive_view`: the trial is in archive view v2 (5 trials have no archive in range).
+- `has_archive_view`: the trial is in the archive view (5 trials have no archive in range).
 - `delayed_posting`, `archives_skipped`: from the match (matching v3).
 - `far_copy`: delayed posting (registration to first posting over 60 days) or a moved
   archive (`archives_skipped > 0`). The archive copy is far from registration, so a

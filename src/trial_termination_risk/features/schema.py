@@ -2,11 +2,13 @@
 
 Two tables share one layout, keyed on `nct_id`, one row per trial:
 
-- `features_latest_v1.parquet`: every cohort-table trial, built from the latest record;
-- `features_archive_v1.parquet`: the held-out and drift_dev trials in the archive view.
+- `features_latest_v<N>.parquet`: every cohort-table trial, built from the latest record;
+- `features_archive_v<N>.parquet`: the held-out and drift_dev trials in the archive view.
 
 Their columns are the metadata columns below followed by the dictionary's feature
-columns (`configs/features_v1.yaml`, read through `dictionary.py`), in dictionary order.
+columns (`configs/features_v2.yaml`, read through `dictionary.py`), in dictionary order.
+The version is the dictionary's (`feature_version`, now `features_v2`); a table built
+under another dictionary fails the contract.
 The models and the eligibility work (RQ2) rely on this contract, not on how
 the tables were built, so a change here or in the dictionary is an interface change and
 is logged in docs/changelog.md.

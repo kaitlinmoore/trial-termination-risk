@@ -1,3 +1,4 @@
+# Superseded by archive_view_v3.yaml (2026-12-01), which adds design_outcomes; kept as the record of view v2.
 # Archive view settings, version 2 (approved 2026-12-01). Read by archives/catalog.py
 # (matching v2 and v3), archives/extract.py (which trials each archive serves) and
 # archives/view.py. Replaces archive_view_v1.yaml, which is kept as the record of v1.

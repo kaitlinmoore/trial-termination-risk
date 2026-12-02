@@ -3,13 +3,15 @@
 Usage:
     uv run python -m trial_termination_risk.features.build
 
-Writes to `DATA_DIR/derived/`, nothing written unless every table passes its contract:
+Writes to `DATA_DIR/derived/`, nothing written unless every table passes its contract.
+File names carry the dictionary's version (now v2; the v1 files are kept on disk):
 
-- `features_latest_v1.parquet`: every cohort-table trial (all roles), from the latest
+- `features_latest_v2.parquet`: every cohort-table trial (all roles), from the latest
   record in the pinned snapshot;
-- `features_archive_v1.parquet`: the held-out and drift_dev trials in archive view v2;
-- `heldout_flags_v1.parquet`: far-copy, archive-filter and COVID flags (`flags.py`);
-- `sponsor_keys_v1.parquet`: per cohort trial, the sponsor key its history used (for
+- `features_archive_v2.parquet`: the held-out and drift_dev trials in archive view v3;
+- `heldout_flags_v2.parquet`: far-copy, archive-filter and COVID flags (`flags.py`),
+  the same rules as v1, read from archive view v3;
+- `sponsor_keys_v2.parquet`: per cohort trial, the sponsor key its history used (for
   auditing the alias file; holds no outcome).
 
 How each source rule is met:
@@ -57,16 +59,25 @@ def table_path(name: str):
     return derived_dir() / f"{name}.parquet"
 
 
+def _suffix(d: Dictionary) -> str:
+    return d.version.split("_")[-1]
+
+
 def latest_path(d: Dictionary):
-    return table_path(f"features_latest_{d.version.split('_')[-1]}")
+    return table_path(f"features_latest_{_suffix(d)}")
 
 
 def archive_path(d: Dictionary):
-    return table_path(f"features_archive_{d.version.split('_')[-1]}")
+    return table_path(f"features_archive_{_suffix(d)}")
 
 
-FLAGS_NAME = "heldout_flags_v1"
-SPONSOR_KEYS_NAME = "sponsor_keys_v1"
+def flags_name(d: Dictionary) -> str:
+    """Held-out flags built alongside a feature version (v1: view v2; v2: view v3)."""
+    return f"heldout_flags_{_suffix(d)}"
+
+
+def sponsor_keys_name(d: Dictionary) -> str:
+    return f"sponsor_keys_{_suffix(d)}"
 
 
 def view_features(tables: dict[str, pd.DataFrame], ids, browse_latest: pd.DataFrame, history: pd.DataFrame,
@@ -98,8 +109,10 @@ def sponsor_history_table(cohort: pd.DataFrame, snapshot: str, d: Dictionary) ->
     con = aact.connect(aact.snapshot_path(snapshot), tables=["studies", "sponsors"])
     pop = population(aact.cohort_candidates(con), load_cohort_config())
     pseudo = float(d.raw["sponsor_history"]["smoothing"]["pseudo_trials"])
+    # v1 has no buffer setting: its rule is "resolved strictly before registration" (1 day).
+    buffer_days = int(d.raw["sponsor_history"].get("resolution_buffer_days", 1))
     targets = cohort[["nct_id", "study_first_submitted_date", "lead_sponsor_name"]]
-    return prior_history(targets, pop, load_aliases(), pseudo)
+    return prior_history(targets, pop, load_aliases(), pseudo, buffer_days)
 
 
 def counts_by_role(table: pd.DataFrame, cohort: pd.DataFrame) -> pd.Series:
@@ -145,16 +158,17 @@ def main() -> None:
     derived_dir().mkdir(parents=True, exist_ok=True)
     feat_latest.to_parquet(latest_path(d), index=False)
     feat_archive.to_parquet(archive_path(d), index=False)
-    flags.to_parquet(table_path(FLAGS_NAME), index=False)
+    flags.to_parquet(table_path(flags_name(d)), index=False)
     keys = history[["sponsor_key"]].reset_index()
-    keys.to_parquet(table_path(SPONSOR_KEYS_NAME), index=False)
+    keys.to_parquet(table_path(sponsor_keys_name(d)), index=False)
 
     rows = pd.DataFrame({"latest": counts_by_role(feat_latest, cohort),
                          "archive": counts_by_role(feat_archive, cohort)}).fillna(0).astype(int)
     rows.index.name = "role"
     print("\nRows per role\n" + md(rows))
     print("\nFlag coverage (trials with each flag computed)\n" + md(flag_mod.coverage_counts(flags)))
-    print(f"\nWrote {latest_path(d)}, {archive_path(d)}, {table_path(FLAGS_NAME)}, {table_path(SPONSOR_KEYS_NAME)}")
+    print(f"\nWrote {latest_path(d)}, {archive_path(d)}, {table_path(flags_name(d))}, "
+          f"{table_path(sponsor_keys_name(d))}")
 
 
 if __name__ == "__main__":
