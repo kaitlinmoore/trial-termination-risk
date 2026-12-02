@@ -77,6 +77,19 @@ uv run python -m trial_termination_risk.archives.drift
 uv run python -m trial_termination_risk.archives.cohort_drift
 ```
 
+Features (exploratory). Build the RQ1 feature tables from the latest record (every cohort trial) and from the archive view (held-out and drift_dev), plus the held-out sensitivity flags. Needs the cohort table and archive view v2. The dictionary in `configs/features_v1.yaml` lists every column with its source rule, missing-value rule and feature-set membership; the contract in `src/trial_termination_risk/features/schema.py` is checked before anything is written.
+
+```bash
+# docs/features.md, generated from configs/features_v1.yaml
+uv run python -m trial_termination_risk.features.dictionary
+# DATA_DIR/derived/features_latest_v1.parquet, features_archive_v1.parquet,
+# heldout_flags_v1.parquet and sponsor_keys_v1.parquet. Prints row and flag coverage counts.
+uv run python -m trial_termination_risk.features.build
+# docs/feature_checks.md: missing values, view differences, criteria-count agreement,
+# sponsor normalization (train, validation and drift_dev only)
+uv run python -m trial_termination_risk.features.checks
+```
+
 The cohort rule, labels and split are approved and described in [docs/methodology.md](docs/methodology.md). The table's columns and invariants are defined in `src/trial_termination_risk/data/schema.py`; nothing is written if the table breaks them. Tests that need the built table are skipped when it is absent.
 
 ## Results
