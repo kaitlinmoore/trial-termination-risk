@@ -1,0 +1,385 @@
+# Feature dictionary, version 1 (exploratory). Read by features/dictionary.py; the
+# feature contract (features/schema.py) and docs/features.md are generated from it.
+# One entry per feature. A multi_hot entry expands to one boolean column per value,
+# named <name>__<value in lower case>. Changes are logged in docs/changelog.md.
+version: features_v1
+status: exploratory
+
+# Where a feature's value comes from (`source`). Every column of a feature table is
+# built under one of these rules; the table's `view` column says which view was asked for.
+sources:
+  view: built from whichever view is requested, the latest record (pinned snapshot) or the archive view (the record shortly after first posting)
+  latest_always: built from the latest record in both views; identical across views by construction
+  point_in_time: built from registry history dated before the trial's registration; identical across views by construction
+
+# What a missing value becomes (`missing`).
+missing_rules:
+  category: a missing value is its own level, MISSING
+  zero: no rows in a child table means the record lists none, so counts are 0 and indicators false
+  "null": left null; models handle it (the model step records how)
+  indicator: left null, with a companion boolean column saying why (named in `indicator`)
+  prior_mean: no usable history falls back to the point-in-time pooled rate (see sponsor_history)
+
+# The three held-out conditions and the sensitivity set. `full`: published-style and
+# at-registration conditions. `honest`: the stable fields of features_stable_v1.yaml.
+# `honest_plus_collaborators`: honest plus that file's sensitivity additions.
+# Fields of the stable set with no feature here: study_type and lead_sponsor_class_coarse
+# are constant in the cohort on the latest record (INTERVENTIONAL, INDUSTRY), so they
+# carry nothing to learn; trials whose archive record fails them are handled by the
+# archive-filter sensitivity flag (heldout_flags_v1).
+feature_sets:
+  full: every feature below
+  honest: features whose stable_field is in configs/features_stable_v1.yaml `fields`
+  honest_plus_collaborators: honest, plus features whose stable_field is in its `sensitivity_additions`
+stable_set_config: configs/features_stable_v1.yaml
+
+# Therapeutic area: top-level MeSH categories (the C tree's top level, plus F03 Mental
+# Disorders), read from the latest record's browse terms (mesh-list and mesh-ancestor
+# rows). A trial has a category when any of its browse terms is that category's heading.
+# Headings held by under 2% of train trials are pooled in `other` (listed below), as is
+# a trial with browse terms but none of the headings. Category list proposed, for review.
+therapeutic_area:
+  level: MeSH top-level disease categories (C01-C26) plus F03 Mental Disorders
+  categories:
+    infections: Infections
+    neoplasms: Neoplasms
+    musculoskeletal: Musculoskeletal Diseases
+    digestive: Digestive System Diseases
+    respiratory: Respiratory Tract Diseases
+    otorhinolaryngologic: Otorhinolaryngologic Diseases
+    nervous_system: Nervous System Diseases
+    eye: Eye Diseases
+    urogenital: Urogenital Diseases
+    cardiovascular: Cardiovascular Diseases
+    hemic_lymphatic: Hemic and Lymphatic Diseases
+    congenital_neonatal: Congenital, Hereditary, and Neonatal Diseases and Abnormalities
+    skin_connective: Skin and Connective Tissue Diseases
+    nutritional_metabolic: Nutritional and Metabolic Diseases
+    endocrine: Endocrine System Diseases
+    immune: Immune System Diseases
+    signs_symptoms: Pathological Conditions, Signs and Symptoms
+    mental_disorders: Mental Disorders
+  pooled_as_other:
+    - Stomatognathic Diseases
+    - Disorders of Environmental Origin
+    - Animal Diseases
+    - Occupational Diseases
+    - Chemically-Induced Disorders
+    - Wounds and Injuries
+
+# Sponsor history (point in time). Proposed rules, for review.
+sponsor_history:
+  population: every interventional Phase 2, Phase 2/3 or Phase 3 trial with an industry lead sponsor in the pinned snapshot, any registration date (the cohort filter on latest-record values without the registration window)
+  prior_registered: population trials of the same sponsor registered strictly before this trial's registration date
+  prior_resolved: of those, trials completed or terminated (latest-record status) whose resolution date (completion date, else primary completion date, as in the latest record) and registration date both fall strictly before this trial's registration date
+  smoothing:
+    rule: prior_mean
+    pseudo_trials: 10
+    formula: (prior terminated + pseudo_trials * pooled rate) / (prior resolved + pseudo_trials)
+    pooled_rate: the termination share among all population trials resolved before this trial's registration date, under the same rule
+  sponsor_key: lead sponsor name normalized by rule (features/sponsor_history.py), then mapped through configs/sponsor_aliases_v1.csv
+
+features:
+  # Design ---------------------------------------------------------------------------
+  - name: phase
+    group: design
+    type: category
+    values: [PHASE2, PHASE2/PHASE3, PHASE3, OTHER, MISSING]
+    source: view
+    stable_field: phase
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: canonical phase; OTHER covers phases outside the cohort rule, which only an archive record can hold
+  - name: allocation
+    group: design
+    type: category
+    values: [RANDOMIZED, NON_RANDOMIZED, NA, MISSING]
+    source: view
+    stable_field: allocation
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: allocation as written (NA is the registry's value for single-group designs)
+  - name: masking
+    group: design
+    type: category
+    values: [NONE, SINGLE, DOUBLE, TRIPLE, QUADRUPLE, MISSING]
+    source: view
+    stable_field: masking
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: masking level (count of masked roles)
+  - name: intervention_model
+    group: design
+    type: category
+    values: [PARALLEL, SINGLE_GROUP, CROSSOVER, SEQUENTIAL, FACTORIAL, MISSING]
+    source: view
+    stable_field: intervention_model
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: intervention model
+  - name: primary_purpose
+    group: design
+    type: category
+    values: [TREATMENT, PREVENTION, DIAGNOSTIC, SUPPORTIVE_CARE, SCREENING, HEALTH_SERVICES_RESEARCH, BASIC_SCIENCE, DEVICE_FEASIBILITY, ECT, OTHER, MISSING]
+    source: view
+    stable_field: primary_purpose
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: primary purpose
+  - name: intervention_type
+    group: design
+    type: multi_hot
+    values: [DRUG, BIOLOGICAL, DEVICE, PROCEDURE, BEHAVIORAL, DIETARY_SUPPLEMENT, DIAGNOSTIC_TEST, RADIATION, COMBINATION_PRODUCT, GENETIC, OTHER]
+    source: view
+    stable_field: intervention_types
+    sets: [full, honest, honest_plus_collaborators]
+    missing: zero
+    doc: one indicator per intervention type listed on the record
+  - name: number_of_arms
+    group: design
+    type: integer
+    range: [0, null]
+    source: view
+    stable_field: number_of_arms
+    sets: [full]
+    missing: "null"
+    doc: number of arms as written (studies.number_of_arms); changes for 11.7% of drift_dev trials
+  # Eligibility ----------------------------------------------------------------------
+  - name: min_age_years
+    group: eligibility
+    type: float
+    range: [0, 150]
+    source: view
+    stable_field: minimum_age
+    sets: [full, honest, honest_plus_collaborators]
+    missing: indicator
+    indicator: min_age_none
+    doc: minimum age in years (months, weeks, days and hours converted); null when the record sets no minimum
+  - name: min_age_none
+    group: eligibility
+    type: boolean
+    source: view
+    stable_field: minimum_age
+    sets: [full, honest, honest_plus_collaborators]
+    missing: zero
+    doc: the record sets no minimum age (empty or N/A)
+  - name: max_age_years
+    group: eligibility
+    type: float
+    range: [0, 150]
+    source: view
+    stable_field: maximum_age
+    sets: [full, honest, honest_plus_collaborators]
+    missing: indicator
+    indicator: max_age_none
+    doc: maximum age in years; null when the record sets no upper limit (never zero)
+  - name: max_age_none
+    group: eligibility
+    type: boolean
+    source: view
+    stable_field: maximum_age
+    sets: [full, honest, honest_plus_collaborators]
+    missing: zero
+    doc: the record sets no upper age limit (empty or N/A), about half of records
+  - name: gender
+    group: eligibility
+    type: category
+    values: [ALL, FEMALE, MALE, MISSING]
+    source: view
+    stable_field: gender
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: sexes eligible
+  - name: healthy_volunteers
+    group: eligibility
+    type: category
+    values: ["YES", "NO", MISSING]
+    source: view
+    stable_field: healthy_volunteers
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: accepts healthy volunteers
+  - name: criteria_inclusion_count
+    group: eligibility
+    type: integer
+    range: [0, null]
+    source: view
+    stable_field: null
+    sets: [full]
+    missing: "null"
+    doc: number of top-level inclusion items (format-independent count, features/criteria.py); null when there is no criteria text
+  - name: criteria_exclusion_count
+    group: eligibility
+    type: integer
+    range: [0, null]
+    source: view
+    stable_field: null
+    sets: [full]
+    missing: "null"
+    doc: number of top-level exclusion items; null when there is no criteria text
+  - name: criteria_unsectioned_count
+    group: eligibility
+    type: integer
+    range: [0, null]
+    source: view
+    stable_field: null
+    sets: [full]
+    missing: "null"
+    doc: items before any inclusion or exclusion heading; null when there is no criteria text
+  - name: criteria_content_length
+    group: eligibility
+    type: integer
+    range: [0, null]
+    source: view
+    stable_field: null
+    sets: [full]
+    missing: "null"
+    doc: criteria length in letters and digits (markup and whitespace removed, so the same in both formats)
+  # Scale ----------------------------------------------------------------------------
+  - name: enrollment
+    group: scale
+    type: integer
+    range: [0, null]
+    source: view
+    stable_field: enrollment
+    sets: [full]
+    missing: "null"
+    doc: enrollment as written (planned in an archive record, usually actual in the latest record of a closed trial)
+  - name: enrollment_type
+    group: scale
+    type: category
+    values: [ACTUAL, ESTIMATED, MISSING]
+    source: view
+    stable_field: enrollment_type
+    sets: [full]
+    missing: category
+    doc: whether enrollment is actual or anticipated
+  - name: number_of_sites
+    group: scale
+    type: integer
+    range: [0, null]
+    source: view
+    stable_field: number_of_sites
+    sets: [full]
+    missing: zero
+    doc: facility rows on the record; grows after posting for 71% of drift_dev trials
+  - name: number_of_countries
+    group: scale
+    type: integer
+    range: [0, null]
+    source: view
+    stable_field: number_of_countries
+    sets: [full]
+    missing: zero
+    doc: distinct countries not marked removed in that view
+  # Timing ---------------------------------------------------------------------------
+  - name: planned_duration_days
+    group: timing
+    type: integer
+    range: [null, null]
+    source: view
+    stable_field: null
+    sets: [full]
+    missing: "null"
+    doc: primary completion date minus start date, in days, as written in that view (month-only dates are the last day of their month in both views); null when either date is missing
+  - name: planned_duration_month_only
+    group: timing
+    type: boolean
+    source: view
+    stable_field: null
+    sets: [full]
+    missing: zero
+    doc: the start or primary completion date is month-only, so the duration is accurate to about a month
+  # Oversight ------------------------------------------------------------------------
+  - name: has_dmc
+    group: oversight
+    type: category
+    values: ["YES", "NO", MISSING]
+    source: view
+    stable_field: has_dmc
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: data monitoring committee; NULL in 15-17% of records, kept as its own level
+  - name: is_fda_regulated_drug
+    group: oversight
+    type: category
+    values: ["YES", "NO", MISSING]
+    source: view
+    stable_field: is_fda_regulated_drug
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: studies an FDA-regulated drug; mostly empty in early-2017 records, so MISSING is a level
+  - name: is_fda_regulated_device
+    group: oversight
+    type: category
+    values: ["YES", "NO", MISSING]
+    source: view
+    stable_field: is_fda_regulated_device
+    sets: [full, honest, honest_plus_collaborators]
+    missing: category
+    doc: studies an FDA-regulated device; MISSING is a level
+  # Sponsors -------------------------------------------------------------------------
+  - name: collaborator_count
+    group: sponsors
+    type: integer
+    range: [0, null]
+    source: view
+    stable_field: null
+    sets: [full]
+    missing: zero
+    doc: number of collaborator rows
+  - name: collaborator_class
+    group: sponsors
+    type: multi_hot
+    values: [INDUSTRY, NIH, FED, OTHER]
+    source: view
+    stable_field: collaborator_classes_coarse
+    sets: [full, honest_plus_collaborators]
+    missing: zero
+    doc: coarse classes of the collaborators (the lead sponsor is INDUSTRY for every cohort trial)
+  # Therapeutic area -----------------------------------------------------------------
+  - name: ta
+    group: therapeutic_area
+    type: multi_hot
+    values: [infections, neoplasms, musculoskeletal, digestive, respiratory, otorhinolaryngologic, nervous_system, eye, urogenital, cardiovascular, hemic_lymphatic, congenital_neonatal, skin_connective, nutritional_metabolic, endocrine, immune, signs_symptoms, mental_disorders, other]
+    source: latest_always
+    stable_field: null
+    sets: [full]
+    missing: zero
+    doc: top-level MeSH categories of the latest record's browse terms (see therapeutic_area above)
+  - name: ta_no_mesh
+    group: therapeutic_area
+    type: boolean
+    source: latest_always
+    stable_field: null
+    sets: [full]
+    missing: zero
+    doc: the latest record has no MeSH browse terms
+  # Sponsor history ------------------------------------------------------------------
+  - name: sponsor_prior_registered
+    group: sponsor_history
+    type: integer
+    range: [0, null]
+    source: point_in_time
+    stable_field: null
+    sets: [full]
+    missing: zero
+    doc: the sponsor's population trials registered before this one
+  - name: sponsor_prior_resolved
+    group: sponsor_history
+    type: integer
+    range: [0, null]
+    source: point_in_time
+    stable_field: null
+    sets: [full]
+    missing: zero
+    doc: of those, trials completed or terminated before this one's registration date
+  - name: sponsor_prior_termination_rate
+    group: sponsor_history
+    type: float
+    range: [0, 1]
+    source: point_in_time
+    stable_field: null
+    sets: [full]
+    missing: prior_mean
+    doc: smoothed share terminated among the prior resolved trials (see sponsor_history above)
