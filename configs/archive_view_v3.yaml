@@ -1,0 +1,22 @@
+# Archive view settings, version 3 (2026-12-01). Read by archives/catalog.py,
+# archives/extract.py (which trials each archive serves) and archives/view.py.
+# Replaces archive_view_v2.yaml, kept as the record of v2; view v2 stays on disk.
+# Changes are logged in docs/changelog.md.
+#
+# v3 differs from v2 in one way: the extraction keeps a new table, `design_outcomes`
+# (nct_id and outcome_type only), for the outcome counts added in feature v2. Same
+# match, same mapping version, same trials; the other ten tables extract unchanged.
+version: archive_view_v3
+status: approved
+approved: "2026-12-01"
+match_table: archive_match_v3
+mapping_version: archive_mapping_v3
+
+# Delayed posting: unchanged from v2 (approved 2026-12-01).
+# Rule: delayed_posting = (study_first_posted_date - study_first_submitted_date) > threshold_days.
+# Basis in docs/archive_matching.md: median 4 days, p95 39, p97 59; 2.9% of cohort
+# trials exceed 60 days.
+delayed_posting:
+  status: approved
+  approved: "2026-12-01"
+  threshold_days: 60

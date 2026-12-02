@@ -5,7 +5,7 @@ Usage:
     uv run python -m trial_termination_risk.archives.extract --archive YYYY-MM-DD [--archive ...] [--force]
 
 For the cohort trials whose matched archive (the match table named in
-`configs/archive_view_v2.yaml`, now matching v3) is a given archive,
+`configs/archive_view_v3.yaml`, matching v3) is a given archive,
 reads their rows from the tables the archive view needs, keeps the columns listed in
 TABLE_COLUMNS, maps them to the pinned snapshot's canonical names and values
 (`archives/mapping.py`, strict: an unmapped value stops that archive), and writes one
@@ -16,7 +16,7 @@ Running the needed archives:
 - Incremental and idempotent. An archive whose `extracted/extract_stats.json` records
   a completed run with the current mapping version and the same set of trials is
   skipped, so an interrupted run picks up where it stopped. `--force` re-extracts.
-- Only the ten needed tables are unpacked, into a temporary folder inside the archive
+- Only the eleven needed tables are unpacked, into a temporary folder inside the archive
   folder (`unpack.py`); that folder and the files written to it are removed afterwards.
   The zip is only read.
 - Output goes to a staging folder and replaces `extracted/` only when every table is
@@ -65,7 +65,9 @@ STAGING_PREFIX = "_extracting_"
 # columns are read to detect month-only dates and then dropped; the mapping adds a
 # `<date>_month_only` flag instead. Free-text fields other than the eligibility criteria
 # (titles, descriptions, why_stopped) are not kept: no planned feature uses them, and
-# why_stopped is never a feature.
+# why_stopped is never a feature. `design_outcomes` keeps only each row's outcome type
+# (primary, secondary, other), for the outcome counts: measures, time frames and
+# descriptions are never read.
 TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "studies": (
         "nct_id", "study_first_submitted_date", "study_type", "phase", "overall_status",
@@ -80,6 +82,7 @@ TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
     "design_groups": ("nct_id", "group_type"),
     "interventions": ("nct_id", "intervention_type"),
     "browse_conditions": ("nct_id", "mesh_term"),
+    "design_outcomes": ("nct_id", "outcome_type"),
     "countries": ("nct_id", "name", "removed"),
     "facilities": ("nct_id", "status", "city", "state", "country"),
     "eligibilities": ("nct_id", "gender", "minimum_age", "maximum_age", "healthy_volunteers", "criteria"),

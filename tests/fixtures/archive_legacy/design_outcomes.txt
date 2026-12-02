@@ -1,0 +1,7 @@
+id|nct_id|outcome_type|measure|time_frame|population|description
+1|NCT90000001|primary|synthetic measure|12 weeks||synthetic
+2|NCT90000001|secondary|synthetic measure|12 weeks||synthetic
+3|NCT90000001|secondary|synthetic measure|24 weeks||synthetic
+4|NCT90000001|other|synthetic measure|24 weeks||synthetic
+5|NCT90000002|primary|synthetic measure|1 year||synthetic
+6|NCT90000002|primary|synthetic measure|2 years||synthetic

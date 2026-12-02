@@ -31,6 +31,11 @@ Versions:
   always equals their count, and on pre-2017 registrations the mapped masking agrees
   with the pinned value for 98.9-99.5% of trials.
 
+No version bump for `design_outcomes.outcome_type` (archive view v3). Its canonical
+vocabulary is listed so strict mapping covers it, but every needed archive already
+uses the pinned spellings, so no archive value is translated differently and every
+other table extracts exactly as under v3.
+
 The canonical vocabularies below are the values observed in the pinned snapshot
 (docs/archive_compatibility.md lists both sides with counts).
 """
@@ -94,6 +99,10 @@ CANONICAL: dict[tuple[str, str], frozenset[str]] = {
     ("eligibilities", "gender"): frozenset({"ALL", "FEMALE", "MALE"}),
     ("eligibilities", "healthy_volunteers"): frozenset({"t", "f"}),
     ("countries", "removed"): frozenset({"t", "f"}),
+    # Every needed archive already writes these lower-case forms (docs/archive_vocabulary.md),
+    # so there is no legacy map; listing the vocabulary makes strict mapping stop on any
+    # other spelling instead of letting it fall out of the outcome counts.
+    ("design_outcomes", "outcome_type"): frozenset({"primary", "secondary", "other"}),
     ("calculated_values", "has_us_facility"): frozenset({"t", "f"}),
     ("calculated_values", "has_single_facility"): frozenset({"t", "f"}),
 }

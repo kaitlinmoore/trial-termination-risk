@@ -62,7 +62,7 @@ from trial_termination_risk.data.split import load_split
 from trial_termination_risk.paths import CONFIG_DIR, DOCS_DIR, archive_dir, derived_dir
 
 CATALOG_PATH = CONFIG_DIR / "archives.yaml"
-VIEW_CONFIG_PATH = CONFIG_DIR / "archive_view_v2.yaml"
+VIEW_CONFIG_PATH = CONFIG_DIR / "archive_view_v3.yaml"
 MATCH_TABLE = "archive_match_v1"
 MATCH_TABLE_V2 = "archive_match_v2"
 MATCH_TABLE_V3 = "archive_match_v3"
