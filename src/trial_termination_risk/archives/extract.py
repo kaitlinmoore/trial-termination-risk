@@ -4,7 +4,8 @@ Usage:
     uv run python -m trial_termination_risk.archives.extract --all [--force]
     uv run python -m trial_termination_risk.archives.extract --archive YYYY-MM-DD [--archive ...] [--force]
 
-For the cohort trials whose first archive (the archive match) is a given archive,
+For the cohort trials whose matched archive (the match table named in
+`configs/archive_view_v2.yaml`, now matching v3) is a given archive,
 reads their rows from the tables the archive view needs, keeps the columns listed in
 TABLE_COLUMNS, maps them to the pinned snapshot's canonical names and values
 (`archives/mapping.py`, strict: an unmapped value stops that archive), and writes one
@@ -48,7 +49,11 @@ import duckdb
 import pandas as pd
 
 from trial_termination_risk.archives import mapping
-from trial_termination_risk.archives.catalog import MATCH_TABLE, load_catalog, md
+from trial_termination_risk.archives.catalog import (
+    current_match_table,
+    load_catalog,
+    md,
+)
 from trial_termination_risk.archives.unpack import find_zip, unpacked_tables
 from trial_termination_risk.paths import DOCS_DIR, archive_dir, derived_dir
 
@@ -334,7 +339,8 @@ def main() -> None:
     which.add_argument("--archive", action="append", help="archive date, YYYY-MM-DD (repeatable)")
     parser.add_argument("--force", action="store_true", help="re-extract even when the extraction is current")
     args = parser.parse_args()
-    match = pd.read_parquet(derived_dir() / f"{MATCH_TABLE}.parquet")
+    # The match named in the view config (archive_match_v3): which trials each archive serves.
+    match = pd.read_parquet(derived_dir() / f"{current_match_table()}.parquet")
     by_archive = trials_by_archive(match)
     dates = needed_archives() if args.all else args.archive
     started = time.monotonic()

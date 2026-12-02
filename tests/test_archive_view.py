@@ -116,3 +116,36 @@ def test_built_archive_view_meets_its_schema():
     tables, cov = view.load_archive_view()
     assert set(cov["role"]) <= {"heldout", "drift_dev"}
     assert len(tables["studies"]) == int((cov["status"] == "extracted").sum())
+
+
+def test_match_version_on_every_row_and_in_coverage(built):
+    tables, cov = built
+    assert set(cov["match_version"]) == {view.current_match_table()}
+    for df in tables.values():
+        assert df["match_version"].isna().sum() == 0 and set(df["match_version"]) <= {view.current_match_table()}
+    t = {k: v.copy() for k, v in tables.items()}
+    t["studies"]["match_version"] = "archive_match_v2"
+    assert any("match_version" in p for p in view.validate(t, cov))
+
+
+def test_v3_match_status_gives_the_missing_reason(tmp_path, monkeypatch):
+    """A trial that no archive in range holds is reported as such, not as `not_in_archive`."""
+    monkeypatch.setattr(extract, "archive_dir", lambda d: tmp_path / d.replace("-", ""))
+    monkeypatch.setattr(view, "archive_dir", lambda d: tmp_path / d.replace("-", ""))
+    match = pd.DataFrame({
+        "nct_id": ["NCT90000001", "NCT90000007", "NCT90000008"],
+        "role": ["heldout", "heldout", "drift_dev"],
+        "archive_date": pd.to_datetime(["2017-02-18", None, None]),
+        "lag_days": pd.array([5, None, None], dtype="Int64"),
+        "posting_lag_days": pd.array([3, 4, 5], dtype="Int64"),
+        "delayed_posting": pd.array([False, False, False], dtype="boolean"),
+        "strict_archive_date": pd.to_datetime(["2017-02-18", "2017-02-18", None]),
+        "archives_skipped": pd.array([0, None, None], dtype="Int64"),
+        "match_status": ["matched", "not_in_any_archive", "no_archive_in_range"],
+    })
+    _zip(tmp_path / "20170218")
+    assert extract.run_archive("2017-02-18", ["NCT90000001"])["status"] == "extracted"
+    tables, cov = view.assemble(match, ["2017-02-18"], "archive_match_v3")
+    reasons = cov.set_index("nct_id")["missing_reason"]
+    assert reasons["NCT90000007"] == "not_in_any_archive" and reasons["NCT90000008"] == "no_archive_in_range"
+    assert pd.isna(reasons["NCT90000001"]) and view.validate(tables, cov) == []
