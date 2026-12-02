@@ -390,3 +390,23 @@ def test_seed_mean_flip_is_checked_both_ways():
     s = {"family": "lgbm", "runs": {"logreg": FakeRun(0.2432, 0.1130)},
          "seeds": pd.DataFrame({"auprc": [0.240, 0.240], "brier": [0.1127, 0.1127]})}
     assert seed_mean_winner(s) == "logreg"
+
+
+def test_saved_run_reloads_and_scores_the_same(tmp_path, monkeypatch):
+    monkeypatch.setattr(tr, "models_dir", lambda: tmp_path)
+    train, val = synthetic_data(300, "honest", seed=31), synthetic_data(80, "honest", seed=32)
+    run = tr.run_family("logreg", train, val, D, "test")
+    tr.save_run(run, train, D)
+    loaded = tr.load_model(run.run_id)
+    np.testing.assert_array_equal(loaded.predict(val.X, D), run.model.predict(val.X, D))
+    assert (tmp_path / run.run_id / "run.json").exists()
+
+
+def test_save_run_refuses_a_main_module_class(tmp_path, monkeypatch):
+    monkeypatch.setattr(tr, "models_dir", lambda: tmp_path)
+    train, val = synthetic_data(100, "honest", seed=33), synthetic_data(30, "honest", seed=34)
+    run = tr.run_family("base_rate", train, val, D, "test")
+    Stray = type("FittedModel", (tr.FittedModel,), {"__module__": "__main__"})
+    run.model = Stray(**{f: getattr(run.model, f) for f in run.model.__dataclass_fields__})
+    with pytest.raises(RuntimeError):
+        tr.save_run(run, train, D)

@@ -73,6 +73,7 @@ LGBM_THREADS = 4  # fixed: LightGBM results can depend on the thread count
 # Selection rule (settled 2026-12-01): validation AUPRC, ties broken by Brier score.
 # "Tie" is AUPRC equal at this many decimals (proposed).
 TIE_DECIMALS = 3
+PACKAGE_MODULE = "trial_termination_risk.models.train"
 
 
 def models_dir() -> Path:
@@ -260,6 +261,9 @@ def run_family(family: str, train: ModelData, val: ModelData, d: Dictionary, bat
 
 def save_run(run: Run, train: ModelData, d: Dictionary, extra: dict | None = None) -> Path:
     """Write the run folder: run.json, candidates.csv, validation_scores.parquet, model.joblib."""
+    if type(run.model).__module__ != PACKAGE_MODULE:
+        raise RuntimeError(f"model class lives in {type(run.model).__module__!r}; it must be pickled from "
+                           f"{PACKAGE_MODULE} so other scripts can load it")
     folder = models_dir() / run.run_id
     folder.mkdir(parents=True, exist_ok=True)
     _, n_neg_duration = apply_duration_rule(train.X)
@@ -332,4 +336,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    # Run through the package module, not this `__main__` copy: saved models are pickled
+    # by class path, and a `__main__.FittedModel` could not be loaded by another script.
+    from trial_termination_risk.models.train import main as package_main
+
+    package_main()

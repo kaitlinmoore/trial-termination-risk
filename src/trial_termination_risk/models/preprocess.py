@@ -11,7 +11,7 @@ Two encodings, one per model family:
   - integer features (all counts or day spans: arms, criteria counts, enrollment,
     sites, countries, planned duration, outcome counts, collaborators, sponsor
     history counts): `log1p` (proposed; they are right-skewed, e.g. enrollment's p99 is
-    about 10 times its mean), then median imputation with a missing indicator for each
+    about 9 times its mean), then median imputation with a missing indicator for each
     column that has nulls in train, then standard scaling;
   - float features (ages, the sponsor termination rate): median imputation with
     indicators, then scaling, no log.
