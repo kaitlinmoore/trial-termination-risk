@@ -1,0 +1,24 @@
+# Archive view settings, version 2 (approved 2026-12-01). Read by archives/catalog.py
+# (matching v2 and v3), archives/extract.py (which trials each archive serves) and
+# archives/view.py. Replaces archive_view_v1.yaml, which is kept as the record of v1.
+# Changes are logged in docs/changelog.md.
+version: archive_view_v2
+status: approved
+# The match the extraction and the view follow. archive_match_v3: each trial goes to the
+# first archive dated strictly after its first posting that holds its record (by nct_id
+# in that archive's studies table). Strictly-after stays the lower bound (re-checked on
+# 2018-02-01, docs/archive_membership.md).
+match_table: archive_match_v3
+mapping_version: archive_mapping_v3
+
+# Delayed posting: a trial first posted long after it was registered has an archive copy
+# far from registration (the archive follows posting, not registration). Such trials are
+# flagged in the match tables and excluded in a sensitivity analysis; they are not dropped.
+# Rule: delayed_posting = (study_first_posted_date - study_first_submitted_date) > threshold_days.
+# Basis (all cohort roles, posting and registration dates only; table in
+# docs/archive_matching.md): median 4 days, p95 39, p97 59; 2.9% of cohort trials exceed
+# 60 days. 60 days sits past the normal registry review time.
+delayed_posting:
+  status: approved
+  approved: "2026-12-01"
+  threshold_days: 60

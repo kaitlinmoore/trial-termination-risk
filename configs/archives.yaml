@@ -4,9 +4,10 @@
 #
 # listed_size, listed_text_files: as AACT's archive list gives them (file counts there
 #   are unreliable; `tables` is the real count of text files in the zip).
-# needed: the archive is the first archive dated strictly after first posting for at
-#   least one heldout or drift_dev trial (`serves` of them). Matching rule and lag
-#   statistics: docs/archive_matching.md.
+# needed: the archive is the matched archive (matching v3: the first archive dated
+#   strictly after first posting that holds the record) of at least one heldout or
+#   drift_dev trial (`serves` of them). Matching rule and lag statistics:
+#   docs/archive_matching.md.
 # downloaded, zip_file, bytes, sha256, tables: filled in from the zip on disk.
 version: archives_v1
 archives:
@@ -40,7 +41,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/400/download
   needed: true
-  serves: 72
+  serves: 34
   downloaded: true
   zip_file: 20170309_pipe-delimited-export.zip
   bytes: 655657694
@@ -52,7 +53,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/413/download
   needed: true
-  serves: 95
+  serves: 55
   downloaded: true
   zip_file: 20170403_pipe-delimited-export.zip
   bytes: 660148593
@@ -64,7 +65,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/417/download
   needed: true
-  serves: 156
+  serves: 182
   downloaded: true
   zip_file: 20170502_pipe-delimited-export.zip
   bytes: 678225330
@@ -76,7 +77,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/412/download
   needed: true
-  serves: 180
+  serves: 179
   downloaded: true
   zip_file: 20170613_pipe-delimited_export.zip
   bytes: 690256557
@@ -88,7 +89,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/370/download
   needed: true
-  serves: 116
+  serves: 135
   downloaded: true
   zip_file: 20170703_pipe-delimited-export.zip
   bytes: 701550053
@@ -100,7 +101,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/409/download
   needed: true
-  serves: 169
+  serves: 177
   downloaded: true
   zip_file: 20170811_pipe-delimited-export.zip
   bytes: 711800997
@@ -112,7 +113,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/365/download
   needed: true
-  serves: 106
+  serves: 128
   downloaded: true
   zip_file: 20170906_pipe-delimited-export.zip
   bytes: 728346231
@@ -124,7 +125,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/376/download
   needed: true
-  serves: 155
+  serves: 159
   downloaded: true
   zip_file: 20171017_pipe-delimited-export.zip
   bytes: 740362053
@@ -148,7 +149,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/420/download
   needed: true
-  serves: 249
+  serves: 247
   downloaded: true
   zip_file: 20171217_pipe-delimited-export.zip
   bytes: 762204530
@@ -160,7 +161,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/396/download
   needed: true
-  serves: 97
+  serves: 98
   downloaded: true
   zip_file: 20180111_pipe-delimited-export.zip
   bytes: 769436832
@@ -172,7 +173,7 @@ archives:
   listed_text_files: 52
   url: https://aact.ctti-clinicaltrials.org/snapshots/flat/408/download
   needed: true
-  serves: 94
+  serves: 95
   downloaded: true
   zip_file: 20180201_pipe-delimited-export.zip
   bytes: 775359480

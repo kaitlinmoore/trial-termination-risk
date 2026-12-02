@@ -1,3 +1,4 @@
+# Superseded by archive_view_v2.yaml (approved 2026-12-01); kept as the record of view v1.
 # Archive view settings (exploratory). Read by archives/catalog.py (match v2) and
 # archives/view.py. Changes are logged in docs/changelog.md.
 version: archive_view_v1
