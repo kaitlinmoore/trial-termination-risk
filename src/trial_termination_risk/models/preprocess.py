@@ -1,6 +1,6 @@
 """Turn feature-table columns into model inputs, with every learned transform fitted on train only.
 
-Two encodings, one per model family:
+Two encodings, one for logistic regression and one shared by both tree libraries:
 
 - **Logistic regression** (`LinearPreprocessor`), a scikit-learn `ColumnTransformer`
   fitted on the train band and then only applied:
@@ -10,25 +10,29 @@ Two encodings, one per model family:
     they hold no nulls);
   - integer features (all counts or day spans: arms, criteria counts, enrollment,
     sites, countries, planned duration, outcome counts, collaborators, sponsor
-    history counts): `log1p` (proposed; they are right-skewed, e.g. enrollment's p99 is
-    about 9 times its mean), then median imputation with a missing indicator for each
-    column that has nulls in train, then standard scaling;
+    history counts): `log1p` (approved 2026-12-05; they are right-skewed, e.g.
+    enrollment's p99 is about 9 times its mean), then median imputation with a missing
+    indicator for each column that has nulls in train, then standard scaling;
   - float features (ages, the sponsor termination rate): median imputation with
     indicators, then scaling, no log.
   Which column gets which treatment follows the dictionary's `type`, so no column is
   listed here.
-- **Gradient boosting** (`lgbm_frame`): LightGBM handles nulls natively, so numbers stay
-  as floats with NaN; category features become pandas categoricals whose categories are
-  the dictionary's allowed values (fixed, not learned), so train, validation and the
-  archive view share one code for each level, and an unexpected value becomes NaN.
+- **Gradient boosting** (`tree_frame`), one frame builder for XGBoost (the primary
+  library) and LightGBM (a reference), so a difference between the libraries can't come
+  from their inputs. Both handle nulls natively, so numbers stay as floats with NaN;
+  category features become pandas categoricals whose categories are the dictionary's
+  allowed values (fixed, not learned), so train, validation and the archive view share
+  one code for each level, and an unexpected value becomes NaN. XGBoost reads these
+  with `enable_categorical=True`, LightGBM reads the pandas categorical directly.
 
-**Negative planned durations** (`apply_duration_rule`, proposed): a planned duration
-below zero (primary completion before start) is a data-entry error with no meaningful
-size, so it is set to null and handled as missing by both families. Counted when this
-was written: none in train (14,497 trials) or validation (3,283), latest view, and none
-in drift_dev in either view (1,812 latest, 1,808 archive), so the rule changes nothing
-today; it guards later rebuilds. The training run counts it again and records the count. Clip-plus-flag was the alternative; a flag column that is
-constant in train carries nothing to learn.
+**Negative planned durations** (`apply_duration_rule`, approved 2026-12-05): a planned
+duration below zero (primary completion before start) is a data-entry error with no
+meaningful size, so it is set to null and handled as missing by every family. Counted
+when this was written: none in train (14,497 trials) or validation (3,283), latest view,
+and none in drift_dev in either view (1,812 latest, 1,808 archive), so the rule changes
+nothing today; it guards later rebuilds. The training run counts it again and records
+the count. Clip-plus-flag was the alternative; a flag column that is constant in train
+carries nothing to learn.
 """
 
 from __future__ import annotations
@@ -133,8 +137,8 @@ class LinearPreprocessor:
         return list(self.transformer.get_feature_names_out())
 
 
-def lgbm_frame(X: pd.DataFrame, d: Dictionary) -> pd.DataFrame:
-    """LightGBM input: categoricals with the dictionary's levels, everything else float with NaN.
+def tree_frame(X: pd.DataFrame, d: Dictionary) -> pd.DataFrame:
+    """Gradient-boosting input (XGBoost and LightGBM): dictionary-level categoricals, floats with NaN.
 
     Nothing here is learned from data, so the same call serves train, validation and both
     views; the duration rule is applied first.
