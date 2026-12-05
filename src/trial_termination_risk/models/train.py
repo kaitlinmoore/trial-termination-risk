@@ -5,19 +5,32 @@ Usage:
     uv run python -m trial_termination_risk.models.train --sets honest
 
 One command runs the whole validation stage: the search below for every feature set,
-selection (`select.py`), the 5-seed refits, `configs/models_v1.yaml` and the generated
-`docs/model_dev_results.md`. Nothing here reads held-out labels or scores a held-out
-trial: train and validation come from `data.load_band`, behind the held-out guard.
+selection, seed refits and the exploratory analyses (`select.py`), `configs/models_v2.yaml`
+and the generated `docs/model_dev_results.md`. Nothing here reads held-out labels or
+scores a held-out trial: train and validation come from `data.load_band`, behind the
+held-out guard.
+
+**Primary library** (settled 2026-12-05): XGBoost, for every feature set. It is the
+library of the two closest published termination models (Elkin and Zhu 2021; Kavalci and
+Hartshorn 2023), so the published-style condition follows them more closely. The other
+families are **reference results**: run, reported and saved, never selected and never
+used downstream.
 
 Families (one run per feature set and family; a run holds that family's whole search):
 - **base_rate**: every trial gets the train prevalence. The floor every model must beat.
 - **logreg**: L2 logistic regression on `preprocess.LinearPreprocessor` output, over the
   C grid in `LOGREG_GRID`. lbfgs is deterministic, so it has no seed variance.
-- **lgbm**: LightGBM (CPU) on `preprocess.lgbm_frame` output, `LGBM_N_CANDIDATES` configs
-  drawn at random (fixed seed) from `LGBM_SPACE`. For each config the number of boosting
-  rounds is set by early stopping on log loss, fitting on train years before the last
-  and stopping on the last train year (2014); the model is then refit on the whole
-  train band with that many rounds. Validation is never used inside a fit.
+- **xgb** (primary): XGBoost (CPU build, `tree_method="hist"`, `enable_categorical=True`)
+  on `preprocess.tree_frame` output, `N_TREE_CANDIDATES` configs drawn at random (fixed
+  seed) from `XGB_SPACE`.
+- **lgbm** (reference): LightGBM (CPU) on the same `tree_frame` output and the same
+  number of draws from `LGBM_SPACE`.
+  For both tree libraries the number of boosting rounds is set by early stopping on log
+  loss, fitting on train years before the last and stopping on the last train year
+  (2014); the model is then refit on the whole train band with that many rounds.
+  Validation is never used inside a fit. The two spaces have the same shape (six
+  parameters, 4 x 3 x 3 x 3 x 3 x 3 = 972 points) and the draws use the same seed, so
+  candidate i of each library sits at the same grid position.
 
 Every candidate is scored on validation; the run keeps the candidate table and saves the
 best candidate (by the selection rule) with its transforms, its validation scores and a
@@ -41,6 +54,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import sklearn
+import xgboost as xgb
 from sklearn.linear_model import LogisticRegression
 
 from trial_termination_risk.data.cohort import load_cohort_config
@@ -48,16 +62,25 @@ from trial_termination_risk.data.split import load_split
 from trial_termination_risk.features.dictionary import Dictionary, load_dictionary
 from trial_termination_risk.models import metrics
 from trial_termination_risk.models.data import ModelData, load_band
-from trial_termination_risk.models.preprocess import LinearPreprocessor, apply_duration_rule, lgbm_frame
+from trial_termination_risk.models.preprocess import LinearPreprocessor, apply_duration_rule, tree_frame
 from trial_termination_risk.paths import REPO_ROOT, data_dir
 
-FAMILIES = ("base_rate", "logreg", "lgbm")
+FAMILIES = ("base_rate", "logreg", "lgbm", "xgb")
+PRIMARY_FAMILY = "xgb"
+REFERENCE_FAMILIES = ("lgbm", "logreg", "base_rate")
+TREE_FAMILIES = ("xgb", "lgbm")
+FAMILY_LABELS = {"xgb": "XGBoost", "lgbm": "LightGBM", "logreg": "logistic regression", "base_rate": "base rate"}
 SEARCH_SEED = 0
 SEEDS = (0, 1, 2, 3, 4)
 LOGREG_GRID = (0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0)
 LOGREG_MAX_ITER = 5000
-# LightGBM search space (proposed): capacity (leaves, minimum leaf size), learning rate,
-# row and column subsampling, L2. 24 random draws of 4*3*3*3*3*3 = 972 combinations.
+# Search budget (settled 2026-12-05): 24 random draws per tree library, 9 C values.
+N_TREE_CANDIDATES = 24
+TREE_MAX_ROUNDS = 3000
+TREE_EARLY_STOPPING = 100
+TREE_THREADS = 4  # fixed: boosting results can depend on the thread count
+# LightGBM search space (reference library): capacity (leaves, minimum leaf size),
+# learning rate, row and column subsampling, L2. 24 random draws of 972 combinations.
 LGBM_SPACE = {
     "num_leaves": (7, 15, 31, 63),
     "learning_rate": (0.02, 0.05, 0.1),
@@ -66,13 +89,29 @@ LGBM_SPACE = {
     "subsample": (0.7, 0.85, 1.0),
     "reg_lambda": (0.0, 1.0, 10.0),
 }
-LGBM_N_CANDIDATES = 24
-LGBM_MAX_ROUNDS = 3000
-LGBM_EARLY_STOPPING = 100
-LGBM_THREADS = 4  # fixed: LightGBM results can depend on the thread count
-# Selection rule (settled 2026-12-01): validation AUPRC, ties broken by Brier score.
-# "Tie" is AUPRC equal at this many decimals (proposed).
-TIE_DECIMALS = 3
+# XGBoost search space, translated from LGBM_SPACE to the same breadth:
+# - max_depth 3-6 for num_leaves 7-63: XGBoost grows depth-wise, so depth d allows up to
+#   2^d leaves (8, 16, 32, 64), the nearest match to LightGBM's leaf caps;
+# - learning rate, column and row subsampling and L2 as in LightGBM (same meaning);
+# - min_child_weight 2, 5, 10 for min_child_samples 20, 50, 100: XGBoost's minimum is a
+#   sum of hessians, p(1 - p) per trial, about 0.11 at the train prevalence (0.126), so
+#   20, 50 and 100 trials are about 2, 5.5 and 11.
+XGB_SPACE = {
+    "max_depth": (3, 4, 5, 6),
+    "learning_rate": (0.02, 0.05, 0.1),
+    "min_child_weight": (2, 5, 10),
+    "colsample_bytree": (0.6, 0.8, 1.0),
+    "subsample": (0.7, 0.85, 1.0),
+    "reg_lambda": (0.0, 1.0, 10.0),
+}
+SPACES = {"xgb": XGB_SPACE, "lgbm": LGBM_SPACE}
+# Selection rule (metric settled 2026-12-01, margin 2026-12-05): highest validation AUPRC;
+# every candidate whose AUPRC is within TIE_MARGIN of the best (absolute difference, not
+# rounding) counts as tied, and the lowest Brier score among the tied wins.
+TIE_MARGIN = 0.001
+# Float tolerance on the margin, so a difference that is 0.001 in decimal isn't lost to
+# binary rounding (0.3012 - 0.3002 is 0.0010000000000000009 in floating point).
+TIE_EPS = 1e-12
 PACKAGE_MODULE = "trial_termination_risk.models.train"
 
 
@@ -106,7 +145,9 @@ class FittedModel:
             return np.full(len(X), self.base_rate, dtype=float)
         if self.family == "logreg":
             return self.estimator.predict_proba(self.preprocessor.transform(X))[:, 1]
-        return self.estimator.predict_proba(lgbm_frame(X, d))[:, 1]
+        if self.family in TREE_FAMILIES:
+            return self.estimator.predict_proba(tree_frame(X, d))[:, 1]
+        raise ValueError(f"unknown family {self.family}")
 
 
 def fit_base_rate(train: ModelData) -> FittedModel:
@@ -125,10 +166,22 @@ def fit_logreg(train: ModelData, d: Dictionary, C: float, pre: LinearPreprocesso
 
 def lgbm_params(config: dict, seed: int) -> dict:
     params = dict(config)
-    params.update(objective="binary", random_state=seed, n_jobs=LGBM_THREADS, deterministic=True,
+    params.update(objective="binary", random_state=seed, n_jobs=TREE_THREADS, deterministic=True,
                   force_row_wise=True, verbose=-1)
     if params.get("subsample", 1.0) < 1.0:
         params["subsample_freq"] = 1
+    return params
+
+
+def xgb_params(config: dict, seed: int) -> dict:
+    """XGBoost settings around a searched config: CPU hist, native categoricals, fixed threads.
+
+    `max_cat_to_onehot` is left at its default; categories are split by XGBoost's own
+    partition search, as LightGBM's are by its own.
+    """
+    params = dict(config)
+    params.update(objective="binary:logistic", tree_method="hist", enable_categorical=True, device="cpu",
+                  random_state=seed, n_jobs=TREE_THREADS, eval_metric="logloss", verbosity=0)
     return params
 
 
@@ -139,15 +192,21 @@ def inner_split(train: ModelData) -> tuple[np.ndarray, np.ndarray]:
     return ~stop, stop
 
 
-def fit_lgbm(train: ModelData, d: Dictionary, config: dict, seed: int) -> FittedModel:
-    """Early stopping on the last train year sets the rounds; then refit on all of train."""
-    X = lgbm_frame(train.X, d)
+def fit_lgbm(train: ModelData, d: Dictionary, config: dict, seed: int, rounds: int | None = None) -> FittedModel:
+    """Early stopping on the last train year sets the rounds; then refit on all of train.
+
+    `rounds` given: skip early stopping and fit that many rounds (a fixed-config refit).
+    """
+    X = tree_frame(train.X, d)
     y = train.y.to_numpy()
-    fit_rows, stop_rows = inner_split(train)
-    probe = lgb.LGBMClassifier(n_estimators=LGBM_MAX_ROUNDS, **lgbm_params(config, seed))
-    probe.fit(X[fit_rows], y[fit_rows], eval_X=(X[stop_rows],), eval_y=(y[stop_rows],), eval_metric="binary_logloss",
-              callbacks=[lgb.early_stopping(LGBM_EARLY_STOPPING, first_metric_only=True, verbose=False)])
-    rounds = max(int(probe.best_iteration_ or LGBM_MAX_ROUNDS), 1)
+    if rounds is None:
+        fit_rows, stop_rows = inner_split(train)
+        probe = lgb.LGBMClassifier(n_estimators=TREE_MAX_ROUNDS, **lgbm_params(config, seed))
+        probe.fit(X[fit_rows], y[fit_rows], eval_X=(X[stop_rows],), eval_y=(y[stop_rows],),
+                  eval_metric="binary_logloss",
+                  callbacks=[lgb.early_stopping(TREE_EARLY_STOPPING, first_metric_only=True, verbose=False)])
+        # LightGBM's best_iteration_ is a count of rounds (1-based).
+        rounds = max(int(probe.best_iteration_ or TREE_MAX_ROUNDS), 1)
     est = lgb.LGBMClassifier(n_estimators=rounds, **lgbm_params(config, seed))
     est.fit(X, y)
     params = {**config, "n_estimators": rounds}
@@ -155,26 +214,60 @@ def fit_lgbm(train: ModelData, d: Dictionary, config: dict, seed: int) -> Fitted
                        estimator=est)
 
 
-def lgbm_candidates(n: int = LGBM_N_CANDIDATES, seed: int = SEARCH_SEED) -> list[dict]:
-    """`n` distinct configs drawn without replacement from the full grid, in a fixed order."""
-    keys = list(LGBM_SPACE)
-    grid = list(itertools.product(*(LGBM_SPACE[k] for k in keys)))
+def fit_xgb(train: ModelData, d: Dictionary, config: dict, seed: int, rounds: int | None = None) -> FittedModel:
+    """XGBoost with the same procedure as `fit_lgbm`: early stopping inside train, then refit on all train.
+
+    `rounds` given: skip early stopping and fit that many rounds (a fixed-config refit).
+    """
+    X = tree_frame(train.X, d)
+    y = train.y.to_numpy()
+    if rounds is None:
+        fit_rows, stop_rows = inner_split(train)
+        probe = xgb.XGBClassifier(n_estimators=TREE_MAX_ROUNDS, early_stopping_rounds=TREE_EARLY_STOPPING,
+                                  **xgb_params(config, seed))
+        probe.fit(X[fit_rows], y[fit_rows], eval_set=[(X[stop_rows], y[stop_rows])], verbose=False)
+        # XGBoost's best_iteration is a 0-based index, so the round count is one more.
+        rounds = max(int(probe.best_iteration) + 1, 1)
+    est = xgb.XGBClassifier(n_estimators=rounds, **xgb_params(config, seed))
+    est.fit(X, y, verbose=False)
+    params = {**config, "n_estimators": rounds}
+    return FittedModel("xgb", train.set_name, list(train.X.columns), params, seed, train.feature_version,
+                       estimator=est)
+
+
+TREE_FITS = {"lgbm": fit_lgbm, "xgb": fit_xgb}
+
+
+def tree_candidates(family: str, n: int = N_TREE_CANDIDATES, seed: int = SEARCH_SEED) -> list[dict]:
+    """`n` distinct configs drawn without replacement from a library's full grid, in a fixed order.
+
+    Both spaces have the same shape, so the same seed picks the same grid positions in each.
+    """
+    space = SPACES[family]
+    keys = list(space)
+    grid = list(itertools.product(*(space[k] for k in keys)))
     picks = np.random.default_rng(seed).choice(len(grid), size=min(n, len(grid)), replace=False)
-    return [dict(zip(keys, grid[i])) for i in picks]
+    return [{k: v for k, v in zip(keys, grid[i])} for i in picks]
 
 
 # ------------------------------------------------------------------------- selection
 
 
-def selection_key(auprc: float, brier: float) -> tuple[float, float]:
-    """Sort key for the selection rule: higher AUPRC (at TIE_DECIMALS) first, then lower Brier."""
-    return (-round(auprc, TIE_DECIMALS), brier)
+def tied_with_best(auprc) -> np.ndarray:
+    """Mask of candidates whose AUPRC is within TIE_MARGIN of the best (absolute difference)."""
+    a = np.asarray(auprc, dtype=float)
+    return (a.max() - a) <= TIE_MARGIN + TIE_EPS
 
 
 def best_candidate(table: pd.DataFrame) -> int:
-    """Row position of the candidate the selection rule picks."""
-    keys = [selection_key(a, b) for a, b in zip(table["auprc"], table["brier"])]
-    return int(min(range(len(keys)), key=lambda i: keys[i]))
+    """Row position of the candidate the selection rule picks.
+
+    Highest AUPRC; every candidate within TIE_MARGIN of it is tied; the lowest Brier among
+    the tied wins (a further exact tie goes to the earlier row, which is deterministic).
+    """
+    tied = np.flatnonzero(tied_with_best(table["auprc"]))
+    brier = table["brier"].to_numpy(dtype=float)[tied]
+    return int(tied[int(np.argmin(brier))])
 
 
 # ----------------------------------------------------------------------------- runs
@@ -184,8 +277,9 @@ def git_commit() -> dict:
     """HEAD, and whether code or inputs differ from it (`dirty`).
 
     `dirty` looks at tracked and untracked files under src/ and configs/ plus the
-    dependency files, leaving out the outputs this step writes itself
-    (`configs/models_v1.yaml`, generated docs), which differ from HEAD by design.
+    dependency files, leaving out the outputs the model step writes itself
+    (`configs/models_v1.yaml`, `configs/models_v2.yaml`, generated docs), which differ
+    from HEAD by design.
     """
     def run(*args: str) -> str:
         try:
@@ -194,7 +288,7 @@ def git_commit() -> dict:
         except (OSError, subprocess.CalledProcessError):
             return ""
     changed = run("status", "--porcelain", "--", "src", "configs", "pyproject.toml", "uv.lock",
-                  ":(exclude)configs/models_v1.yaml")
+                  ":(exclude)configs/models_v1.yaml", ":(exclude)configs/models_v2.yaml")
     return {"commit": run("rev-parse", "HEAD"), "dirty": bool(changed)}
 
 
@@ -205,8 +299,8 @@ def data_versions(d: Dictionary) -> dict:
 
 
 def environment() -> dict:
-    return {"python": platform.python_version(), "lightgbm": lgb.__version__, "scikit_learn": sklearn.__version__,
-            "numpy": np.__version__, "pandas": pd.__version__}
+    return {"python": platform.python_version(), "xgboost": xgb.__version__, "lightgbm": lgb.__version__,
+            "scikit_learn": sklearn.__version__, "numpy": np.__version__, "pandas": pd.__version__}
 
 
 @dataclass
@@ -233,16 +327,23 @@ def score(model: FittedModel, data: ModelData, d: Dictionary) -> tuple[np.ndarra
 
 
 def run_family(family: str, train: ModelData, val: ModelData, d: Dictionary, batch: str,
-               seed: int = SEARCH_SEED, configs: list[dict] | None = None, tag: str = "") -> Run:
-    """Fit every candidate of one family, score each on validation, keep the best."""
+               seed: int = SEARCH_SEED, configs: list[dict] | None = None, tag: str = "",
+               rounds: int | None = None) -> Run:
+    """Fit every candidate of one family, score each on validation, keep the best.
+
+    For a tree library, `configs` replaces the random draws (seed refits and fixed-config
+    refits pass one config) and `rounds` fixes the number of boosting rounds instead of
+    early stopping.
+    """
     fitted: list[FittedModel] = []
     if family == "base_rate":
         fitted = [fit_base_rate(train)]
     elif family == "logreg":
         pre = LinearPreprocessor(list(train.X.columns), d).fit(train.X)
         fitted = [fit_logreg(train, d, C, pre) for C in LOGREG_GRID]
-    elif family == "lgbm":
-        fitted = [fit_lgbm(train, d, cfg, seed) for cfg in (configs or lgbm_candidates())]
+    elif family in TREE_FAMILIES:
+        fit = TREE_FITS[family]
+        fitted = [fit(train, d, cfg, seed, rounds) for cfg in (configs or tree_candidates(family))]
     else:
         raise ValueError(family)
     rows, scores = [], []
@@ -278,8 +379,10 @@ def save_run(run: Run, train: ModelData, d: Dictionary, extra: dict | None = Non
         "n_train": len(train),
         "train_prevalence": float(train.y.mean()),
         "negative_durations_set_null_train": n_neg_duration,
+        "role": "primary" if run.family == PRIMARY_FAMILY else "reference",
         "search": search_space(run.family),
-        "selection_within_family": f"validation AUPRC at {TIE_DECIMALS} decimals, ties by Brier",
+        "selection_within_family": f"highest validation AUPRC; candidates within {TIE_MARGIN} (absolute) "
+                                   "of the best are tied; lowest Brier among the tied",
         "data": data_versions(d),
         "environment": environment(),
         "git": git_commit(),
@@ -300,13 +403,18 @@ def load_model(run_id: str) -> FittedModel:
 def search_space(family: str) -> dict:
     if family == "logreg":
         return {"penalty": "l2", "C": list(LOGREG_GRID), "solver": "lbfgs", "max_iter": LOGREG_MAX_ITER}
-    if family == "lgbm":
-        return {"space": {k: list(v) for k, v in LGBM_SPACE.items()}, "n_candidates": LGBM_N_CANDIDATES,
-                "draw_seed": SEARCH_SEED, "max_rounds": LGBM_MAX_ROUNDS, "early_stopping_rounds": LGBM_EARLY_STOPPING,
-                "early_stopping_metric": "binary_logloss",
+    if family in TREE_FAMILIES:
+        fixed = ({"objective": "binary:logistic", "tree_method": "hist", "enable_categorical": True,
+                  "device": "cpu"} if family == "xgb" else
+                 {"objective": "binary", "deterministic": True, "force_row_wise": True,
+                  "subsample_freq": "1 when subsample < 1"})
+        return {"library": FAMILY_LABELS[family], "space": {k: list(v) for k, v in SPACES[family].items()},
+                "n_candidates": N_TREE_CANDIDATES, "draw_seed": SEARCH_SEED, "max_rounds": TREE_MAX_ROUNDS,
+                "early_stopping_rounds": TREE_EARLY_STOPPING, "early_stopping_metric": "log loss",
                 "early_stopping_split": "fit on train years before the last, stop on the last train year; "
                                         "then refit on all train with the rounds found",
-                "threads": LGBM_THREADS}
+                "threads": TREE_THREADS, "fixed_settings": fixed,
+                "inputs": "preprocess.tree_frame: dictionary-level categoricals, numbers as floats with NaN"}
     return {}
 
 
@@ -324,7 +432,7 @@ def main() -> None:
         train, val = load_band("train", set_name, d=d), load_band("validation", set_name, d=d)
         print(f"{set_name}: {len(train.X.columns)} columns, train {len(train)}, validation {len(val)}", flush=True)
         runs = {}
-        for family in FAMILIES:
+        for family in (PRIMARY_FAMILY, *REFERENCE_FAMILIES):
             run = run_family(family, train, val, d, batch)
             save_run(run, train, d)
             runs[family] = run

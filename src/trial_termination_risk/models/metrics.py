@@ -16,7 +16,9 @@ Every metric takes labels `y` (0/1) and scores `p` (predicted probability of ter
 
 `bootstrap_ci` resamples trials with replacement (1,000 resamples, fixed seed) and gives
 percentile intervals; `paired_bootstrap_gap` uses the same resampled trials for two score
-vectors, which is what makes a gap on the same trials paired. `reliability` gives the
+vectors, which is what makes a gap on the same trials paired, and
+`paired_bootstrap_contrast` does the same for a weighted sum over several score vectors
+(a difference between two gaps). `reliability` gives the
 data for an (uncalibrated) reliability curve: equal-count bins of the score with the
 mean score and observed share terminated in each. `by_group` repeats the point metrics
 within each level of a stratifier (phase).
@@ -164,6 +166,29 @@ def paired_bootstrap_gap(y, p_a, p_b, n_boot: int = N_BOOTSTRAP,
         draws = np.array([fn(y[i], p_a[i]) - fn(y[i], p_b[i]) for i in idx])
         low, high = _interval(draws)
         out[name] = {"gap": float(gap), "low": low, "high": high}
+    return out
+
+
+def paired_bootstrap_contrast(y, scores: list, weights: list[float], n_boot: int = N_BOOTSTRAP,
+                              seed: int = BOOTSTRAP_SEED) -> dict[str, dict[str, float]]:
+    """A weighted sum of metrics over several score vectors on the same trials, with a paired CI.
+
+    `sum(w_i * metric(scores_i))`, every term computed on the same resampled trials in each
+    draw. With weights (1, -1, -1, 1) over (a1, b1, a2, b2) it is the difference between two
+    paired gaps, (m(a1) - m(b1)) - (m(a2) - m(b2)): for example whether the leakage gap is
+    the same size under two libraries, or after a feature group is removed.
+    """
+    if len(scores) != len(weights) or not scores:
+        raise ValueError("one weight per score vector")
+    y, first = _arrays(y, scores[0])
+    arrays = [first] + [_arrays(y, s)[1] for s in scores[1:]]
+    idx = _bootstrap_indices(len(y), n_boot, seed)
+    out = {}
+    for name, fn in _metric_fns().items():
+        point = sum(w * fn(y, s) for w, s in zip(weights, arrays))
+        draws = np.array([sum(w * fn(y[i], s[i]) for w, s in zip(weights, arrays)) for i in idx])
+        low, high = _interval(draws)
+        out[name] = {"gap": float(point), "low": low, "high": high}
     return out
 
 

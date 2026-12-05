@@ -1,4 +1,4 @@
-"""Tests for the RQ1 model step: held-out guard, preprocessing fit, metrics, preview pairing, reproducibility.
+"""Tests for the RQ1 model step: held-out guard, preprocessing fit, metrics, selection, analyses, preview, reproducibility.
 
 Everything here runs on synthetic data built from the committed feature dictionary, so
 the tests pass on a fresh clone with DATA_DIR unset.
@@ -6,12 +6,16 @@ the tests pass on a fresh clone with DATA_DIR unset.
 
 from __future__ import annotations
 
+import dataclasses
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
 from sklearn import metrics as skm
 
 from trial_termination_risk.features.dictionary import load_dictionary
+from trial_termination_risk.models import analyses as an
 from trial_termination_risk.models import metrics as M
 from trial_termination_risk.models import train as tr
 from trial_termination_risk.models.data import (
@@ -25,9 +29,17 @@ from trial_termination_risk.models.preprocess import (
     LinearPreprocessor,
     apply_duration_rule,
     column_kinds,
-    lgbm_frame,
+    tree_frame,
 )
-from trial_termination_risk.models.preview import SelectionNotFixed, check_paired, check_selection
+from trial_termination_risk.models.preview import (
+    LIBRARIES,
+    SelectionNotFixed,
+    check_paired,
+    check_selection,
+    leakage_gap_difference,
+    run_ids,
+)
+from trial_termination_risk.paths import DOCS_DIR, REPO_ROOT
 
 D = load_dictionary()
 
@@ -186,11 +198,11 @@ def test_archive_view_reuses_train_transform():
     np.testing.assert_array_equal(pre.transform(archive.iloc[[3]]), b[[3]])
 
 
-def test_lgbm_frame_uses_dictionary_levels():
+def test_tree_frame_uses_dictionary_levels():
     X = synthetic_features(10, seed=7)
     X.loc[0, "phase"] = "NOT_A_PHASE"
     X.loc[1, "planned_duration_days"] = -3
-    out = lgbm_frame(X, D)
+    out = tree_frame(X, D)
     assert list(out["phase"].cat.categories) == list(D.feature("phase").values)
     assert pd.isna(out.loc[0, "phase"])
     assert np.isnan(out.loc[1, "planned_duration_days"])
@@ -297,17 +309,46 @@ def test_by_group():
 # ------------------------------------------------------------------------ selection, runs
 
 
-def test_selection_rule_auprc_then_brier():
-    table = pd.DataFrame({"auprc": [0.3012, 0.3014, 0.2900], "brier": [0.100, 0.105, 0.090]})
-    assert tr.best_candidate(table) == 0  # AUPRC tie at 3 decimals, lower Brier wins
-    table = pd.DataFrame({"auprc": [0.3012, 0.3021], "brier": [0.100, 0.105]})
+def test_tie_margin_is_absolute_not_rounding():
+    # The case from the first model step: 0.2437 and 0.2434 round to different 3-decimal
+    # values (0.244, 0.243) but are 0.0003 apart, so they tie and the lower Brier wins.
+    table = pd.DataFrame({"auprc": [0.2437, 0.2434], "brier": [0.1130, 0.1123]})
+    assert tr.best_candidate(table) == 1
+    # Same AUPRC order, Brier order reversed: the higher AUPRC also has the lower Brier.
+    table = pd.DataFrame({"auprc": [0.2437, 0.2434], "brier": [0.1123, 0.1130]})
+    assert tr.best_candidate(table) == 0
+
+
+def test_tie_margin_boundaries():
+    assert tr.TIE_MARGIN == 0.001
+    # Exactly 0.001 apart (in decimal) is within the margin, despite float rounding.
+    table = pd.DataFrame({"auprc": [0.3012, 0.3002], "brier": [0.105, 0.100]})
+    assert tr.best_candidate(table) == 1
+    # 0.0011 apart is not tied: the higher AUPRC wins whatever its Brier.
+    table = pd.DataFrame({"auprc": [0.3013, 0.3002], "brier": [0.105, 0.100]})
+    assert tr.best_candidate(table) == 0
+    # Ties are measured from the best, not chained: 0.2995 ties with 0.3000, 0.2985 does
+    # not, so its lower Brier can't win.
+    table = pd.DataFrame({"auprc": [0.3000, 0.2995, 0.2985], "brier": [0.110, 0.105, 0.090]})
+    assert tr.best_candidate(table) == 1
+    assert tr.tied_with_best(table["auprc"]).tolist() == [True, True, False]
+    # Rounding would have split 0.30049 and 0.30051 (0.300 vs 0.301); the margin ties them.
+    table = pd.DataFrame({"auprc": [0.30051, 0.30049], "brier": [0.11, 0.10]})
     assert tr.best_candidate(table) == 1
 
 
-def test_lgbm_candidates_fixed_and_distinct():
-    a, b = tr.lgbm_candidates(), tr.lgbm_candidates()
-    assert a == b and len(a) == tr.LGBM_N_CANDIDATES
-    assert len({tuple(sorted(c.items())) for c in a}) == len(a)
+def test_tree_candidates_fixed_distinct_and_aligned():
+    for family in tr.TREE_FAMILIES:
+        a, b = tr.tree_candidates(family), tr.tree_candidates(family)
+        assert a == b and len(a) == tr.N_TREE_CANDIDATES
+        assert len({tuple(sorted(c.items())) for c in a}) == len(a)
+    # Same-shaped spaces and one draw seed: candidate i sits at the same grid position in each.
+    assert [len(v) for v in tr.XGB_SPACE.values()] == [len(v) for v in tr.LGBM_SPACE.values()]
+    for cx, cl in zip(tr.tree_candidates("xgb"), tr.tree_candidates("lgbm")):
+        pos_x = [tr.XGB_SPACE[k].index(v) for k, v in cx.items()]
+        pos_l = [tr.LGBM_SPACE[k].index(v) for k, v in cl.items()]
+        assert pos_x == pos_l
+        assert cx["learning_rate"] == cl["learning_rate"] and cx["subsample"] == cl["subsample"]
 
 
 def test_small_run_is_reproducible():
@@ -376,22 +417,6 @@ def test_preview_refuses_without_selection():
                          "selected": {"full": {}}})
 
 
-def test_seed_mean_flip_is_checked_both_ways():
-    from trial_termination_risk.models.select import seed_mean_winner
-
-    class FakeRun:
-        def __init__(self, auprc, brier):
-            self.best = pd.Series({"auprc": auprc, "brier": brier})
-
-    seeds = pd.DataFrame({"auprc": [0.2437, 0.2436], "brier": [0.1123, 0.1123]})
-    # logreg selected on seed 0, but the LightGBM seed mean ties on AUPRC and wins on Brier.
-    s = {"family": "logreg", "runs": {"logreg": FakeRun(0.2437, 0.1130)}, "seeds": seeds}
-    assert seed_mean_winner(s) == "lgbm"
-    s = {"family": "lgbm", "runs": {"logreg": FakeRun(0.2432, 0.1130)},
-         "seeds": pd.DataFrame({"auprc": [0.240, 0.240], "brier": [0.1127, 0.1127]})}
-    assert seed_mean_winner(s) == "logreg"
-
-
 def test_saved_run_reloads_and_scores_the_same(tmp_path, monkeypatch):
     monkeypatch.setattr(tr, "models_dir", lambda: tmp_path)
     train, val = synthetic_data(300, "honest", seed=31), synthetic_data(80, "honest", seed=32)
@@ -410,3 +435,298 @@ def test_save_run_refuses_a_main_module_class(tmp_path, monkeypatch):
     run.model = Stray(**{f: getattr(run.model, f) for f in run.model.__dataclass_fields__})
     with pytest.raises(RuntimeError):
         tr.save_run(run, train, D)
+
+
+# --------------------------------------------------------------------------------- XGBoost
+
+XGB_CONFIG = {"max_depth": 3, "learning_rate": 0.1, "min_child_weight": 2, "colsample_bytree": 0.8,
+              "subsample": 0.85, "reg_lambda": 1.0}
+
+
+def test_xgb_validation_only_category():
+    # Train never sees masking TRIPLE; it is a dictionary level, so the frame codes it the
+    # same way in every band and the fitted model scores it (as an unseen branch) without error.
+    train = synthetic_data(500, "honest", seed=41)
+    train.X["masking"] = pd.array(["DOUBLE", "NONE"] * 250, dtype="string")
+    val = synthetic_features(20, "honest", seed=42)
+    val["masking"] = pd.array(["TRIPLE"] * 10 + ["NOT_A_LEVEL"] * 10, dtype="string")
+    frame = tree_frame(val, D)
+    assert list(frame["masking"].cat.categories) == list(D.feature("masking").values)
+    assert (frame["masking"].iloc[:10] == "TRIPLE").all() and frame["masking"].iloc[10:].isna().all()
+    m = tr.fit_xgb(train, D, XGB_CONFIG, seed=0)
+    p = m.predict(val, D)
+    assert p.shape == (20,) and np.isfinite(p).all()
+
+
+def test_xgb_frame_learns_nothing_and_scores_row_wise():
+    # Train-only fit: the frame builder has no state, and a trained model's score for a
+    # trial doesn't depend on which other trials are scored with it.
+    train = synthetic_data(500, "honest", seed=43)
+    val = synthetic_features(60, "honest", seed=44)
+    pd.testing.assert_frame_equal(tree_frame(val.iloc[[5]], D), tree_frame(val, D).iloc[[5]])
+    m = tr.fit_xgb(train, D, XGB_CONFIG, seed=0)
+    np.testing.assert_allclose(m.predict(val.iloc[[5, 6]], D), m.predict(val, D)[[5, 6]], rtol=0, atol=1e-7)
+    # Validation on a different scale changes no part of the fitted model.
+    dumped = m.estimator.get_booster().save_raw("json")
+    scaled = val.copy()
+    scaled["sponsor_prior_registered"] = scaled["sponsor_prior_registered"] * 50
+    m.predict(scaled, D)
+    assert m.estimator.get_booster().save_raw("json") == dumped
+
+
+def test_xgb_archive_view_through_the_same_frame():
+    train = synthetic_data(500, "full", seed=45)
+    latest = synthetic_features(50, "full", seed=46)
+    archive = latest.copy()
+    archive.loc[:9, "enrollment"] = archive.loc[:9, "enrollment"] + 500  # edited after registration
+    m = tr.fit_xgb(train, D, XGB_CONFIG, seed=0)
+    a, b = m.predict(latest, D), m.predict(archive, D)
+    np.testing.assert_array_equal(a[10:], b[10:])  # unchanged trials score identically in both views
+    pd.testing.assert_frame_equal(tree_frame(latest, D).iloc[10:], tree_frame(archive, D).iloc[10:])
+
+
+class _Recorder:
+    """Wraps a classifier class to record the rows each fit sees and its eval set."""
+
+    calls: list = []
+
+    @classmethod
+    def wrap(cls, base):
+        calls = cls.calls
+
+        class Wrapped(base):
+            def fit(self, X, y, **kw):
+                ev = kw.get("eval_set") or ([(kw["eval_X"][0], kw["eval_y"][0])] if "eval_X" in kw else None)
+                calls.append({"fit_index": list(X.index), "eval_index": list(ev[0][0].index) if ev else None})
+                return super().fit(X, y, **kw)
+
+        return Wrapped
+
+
+@pytest.mark.parametrize("family", ["xgb", "lgbm"])
+def test_early_stopping_stays_inside_train(monkeypatch, family):
+    train = synthetic_data(600, "honest", seed=47)
+    _Recorder.calls = []
+    if family == "xgb":
+        monkeypatch.setattr(tr.xgb, "XGBClassifier", _Recorder.wrap(tr.xgb.XGBClassifier))
+        fit, config = tr.fit_xgb, XGB_CONFIG
+    else:
+        monkeypatch.setattr(tr.lgb, "LGBMClassifier", _Recorder.wrap(tr.lgb.LGBMClassifier))
+        fit = tr.fit_lgbm
+        config = {"num_leaves": 7, "learning_rate": 0.1, "min_child_samples": 20, "colsample_bytree": 0.8,
+                  "subsample": 0.85, "reg_lambda": 1.0}
+    m = fit(train, D, config, seed=0)
+    probe, final = _Recorder.calls
+    years = train.meta["registration_year"]
+    last = set(np.flatnonzero(years == years.max()))
+    assert set(probe["eval_index"]) == last  # stopping set: the last train year only
+    assert set(probe["fit_index"]) == set(range(len(train))) - last
+    assert final["eval_index"] is None and final["fit_index"] == list(range(len(train)))  # refit on all train
+    assert 1 <= m.params["n_estimators"] <= tr.TREE_MAX_ROUNDS
+
+
+def test_xgb_fixed_seed_reproducible():
+    train, val = synthetic_data(600, "honest", seed=48), synthetic_data(200, "honest", seed=49)
+    m1, m2 = tr.fit_xgb(train, D, XGB_CONFIG, seed=3), tr.fit_xgb(train, D, XGB_CONFIG, seed=3)
+    np.testing.assert_array_equal(m1.predict(val.X, D), m2.predict(val.X, D))
+    assert m1.params == m2.params
+    # Subsampling is on, so another seed gives another model.
+    m3 = tr.fit_xgb(train, D, XGB_CONFIG, seed=4, rounds=m1.params["n_estimators"])
+    assert not np.array_equal(m1.predict(val.X, D), m3.predict(val.X, D))
+    r1 = tr.run_family("xgb", train, val, D, "test", configs=[XGB_CONFIG])
+    r2 = tr.run_family("xgb", train, val, D, "test", configs=[XGB_CONFIG])
+    pd.testing.assert_frame_equal(r1.candidates, r2.candidates)
+
+
+def test_fixed_rounds_skip_early_stopping():
+    train, val = synthetic_data(400, "honest", seed=50), synthetic_data(100, "honest", seed=51)
+    run = tr.run_family("xgb", train, val, D, "test", configs=[XGB_CONFIG], rounds=17)
+    assert run.model.params["n_estimators"] == 17 and run.model.estimator.get_booster().num_boosted_rounds() == 17
+
+
+def test_saved_xgb_run_reloads_and_scores_the_same(tmp_path, monkeypatch):
+    monkeypatch.setattr(tr, "models_dir", lambda: tmp_path)
+    train, val = synthetic_data(400, "honest", seed=52), synthetic_data(80, "honest", seed=53)
+    run = tr.run_family("xgb", train, val, D, "test", configs=[XGB_CONFIG])
+    tr.save_run(run, train, D)
+    loaded = tr.load_model(run.run_id)
+    np.testing.assert_array_equal(loaded.predict(val.X, D), run.model.predict(val.X, D))
+
+
+def test_xgb_gain_importances():
+    from trial_termination_risk.models.select import gain_importances
+
+    train = synthetic_data(500, "honest", seed=54)
+    imp = gain_importances(tr.fit_xgb(train, D, XGB_CONFIG, seed=0))
+    assert set(imp["column"]) == set(D.feature_columns("honest"))
+    assert imp["gain_share"].sum() == pytest.approx(1.0) and (imp["gain_share"] >= 0).all()
+
+
+# --------------------------------------------------------------------------- library check
+
+
+BASE = {"diff": -0.02, "ci_low": -0.035, "ci_high": -0.005, "seed_mean_diff": -0.015}
+
+
+def _cond(**over):
+    a = {**BASE, **over}
+    return an.library_check_conditions(a["diff"], a["ci_low"], a["ci_high"], a["seed_mean_diff"])
+
+
+def test_library_check_triggers_when_all_hold():
+    c = _cond()
+    assert all(c.values()) and an.library_check_triggered(c)
+
+
+@pytest.mark.parametrize("over, failing", [
+    ({"diff": 0.004, "ci_low": 0.001, "ci_high": 0.008, "seed_mean_diff": -0.015}, "xgb_worse"),
+    ({"ci_low": -0.035, "ci_high": 0.002}, "ci_excludes_zero"),
+    ({"seed_mean_diff": 0.012}, "seed_means_agree"),
+    ({"seed_mean_diff": -0.0099}, "seed_gap_at_least_min"),
+])
+def test_library_check_each_condition_in_turn(over, failing):
+    c = _cond(**over)
+    assert not c[failing]
+    assert not an.library_check_triggered(c)
+    assert all(v for k, v in c.items() if k != failing) or failing == "xgb_worse"
+
+
+def test_library_check_seed_gap_boundary_and_zero():
+    assert _cond(seed_mean_diff=-0.01)["seed_gap_at_least_min"]  # exactly 0.01 counts
+    assert not _cond(seed_mean_diff=0.0)["seed_means_agree"]  # no direction to agree with
+
+
+def test_library_check_end_to_end_on_synthetic_scores():
+    rng = np.random.default_rng(5)
+    y = (rng.random(3000) < 0.15).astype(int)
+    good = np.clip(0.15 + 0.3 * (y - 0.15) + rng.normal(0, 0.08, 3000), 0.001, 0.999)
+    poor = np.clip(good + rng.normal(0, 0.15, 3000), 0.001, 0.999)
+    worse = an.library_check(y, poor, good, [0.30] * 5, [0.33] * 5)  # XGBoost clearly worse
+    assert worse["diff_xgb_minus_lgbm"] < 0 and worse["triggered"]
+    same = an.library_check(y, good, good, [0.33] * 5, [0.33] * 5)
+    assert same["diff_xgb_minus_lgbm"] == 0 and not same["triggered"]
+    small = an.library_check(y, poor, good, [0.325] * 5, [0.33] * 5)  # seed-mean gap under 0.01
+    assert not small["triggered"]
+
+
+# -------------------------------------------------------------------------- decomposition
+
+
+def test_decomposition_groups_from_the_dictionary():
+    groups = an.decomposition_groups(D)
+    full, honest = set(D.feature_columns("full")), set(D.feature_columns("honest"))
+    # Enrollment first and on its own: exactly the columns of enrollment and its type.
+    assert groups[0].key == "enrollment"
+    assert set(groups[0].columns) == set(D.feature("enrollment").columns) | set(D.feature("enrollment_type").columns)
+    removed = [c for g in groups for c in g.columns]
+    assert len(removed) == len(set(removed))  # disjoint
+    assert set(removed) == full - honest  # together: everything full has beyond honest
+    by_col = D.column_feature()
+    for g in groups:
+        assert g.columns and {by_col[c].group for c in g.columns} == {g.dictionary_group}
+        assert not set(g.columns) & honest
+    keys = [g.key for g in groups]
+    assert len(keys) == len(set(keys)) and "scale_rest" in keys and "oversight" not in keys
+
+
+def test_decomposition_groups_follow_dictionary_changes():
+    # Move number_of_arms into honest: the design group has nothing left to remove, and no
+    # code change is needed for the groups to follow.
+    arms = D.feature("number_of_arms")
+    moved = dataclasses.replace(arms, sets=tuple(D.set_names))
+    d2 = dataclasses.replace(D, features=tuple(moved if f.name == "number_of_arms" else f for f in D.features))
+    keys = [g.key for g in an.decomposition_groups(d2)]
+    assert "design" not in keys and "design" in [g.key for g in an.decomposition_groups(D)]
+
+
+def test_decomposition_flags_mixed_and_variant_groups():
+    groups = {g.key: g for g in an.decomposition_groups(D)}
+    assert groups["design"].kept_in_full > 0  # phase, masking ... stay
+    assert groups["therapeutic_area"].in_other_sets == ("honest_plus_ta",)
+    assert "honest_plus_collaborators" in groups["sponsors"].in_other_sets
+    assert groups["enrollment"].in_other_sets == ()
+
+
+def test_reduced_model_drops_only_the_group():
+    data = synthetic_data(50, "full", seed=55)
+    g = an.decomposition_groups(D)[0]
+    r = an.reduced(data, g)
+    assert list(r.X.columns) == [c for c in data.X.columns if c not in g.columns]
+    assert r.y.equals(data.y) and r.meta.equals(data.meta)
+
+
+# ---------------------------------------------------------------- paired comparisons, preview
+
+
+def test_paired_contrast_matches_gap_and_cancels(scored):
+    y, p = scored
+    noisy = np.clip(p + np.random.default_rng(2).normal(0, 0.1, len(p)), 0.001, 0.999)
+    gap = M.paired_bootstrap_gap(y, p, noisy, n_boot=100)
+    con = M.paired_bootstrap_contrast(y, [p, noisy], [1, -1], n_boot=100)
+    for m in gap:
+        assert con[m]["gap"] == pytest.approx(gap[m]["gap"])
+        assert con[m]["low"] == pytest.approx(gap[m]["low"]) and con[m]["high"] == pytest.approx(gap[m]["high"])
+    # The same gap under two "libraries" differs by exactly zero in every draw.
+    same = M.paired_bootstrap_contrast(y, [p, noisy, p, noisy], [1, -1, -1, 1], n_boot=50)
+    assert all(v["gap"] == 0 and v["low"] == 0 and v["high"] == 0 for v in same.values())
+
+
+def test_honest_comparison_requires_same_trials():
+    a = pd.DataFrame({"nct_id": ["NCT1", "NCT2", "NCT3", "NCT4"], "y": [0, 1, 0, 1], "p": [0.1, 0.9, 0.2, 0.8]})
+    b = a.assign(p=[0.5, 0.5, 0.5, 0.5])
+    out = an.paired_comparison(a, b)
+    assert set(out) == {"auprc", "auroc", "brier"} and out["auroc"]["gap"] == pytest.approx(0.5)
+    with pytest.raises(ValueError):
+        an.paired_comparison(a, b.assign(nct_id=["NCT1", "NCT2", "NCT3", "NCT5"]))
+    with pytest.raises(ValueError):
+        an.paired_comparison(a, b.assign(y=[1, 1, 0, 1]))
+
+
+def _selected_config():
+    return {"status": "selected (exploratory)", "selected_at_utc": "2026-12-05T00:00:00+00:00",
+            "selected": {s: {"family": "xgb", "run_id": f"b_{s}_xgb"} for s in ("full", "honest")},
+            "reference": {s: {"lgbm": {"run_id": f"b_{s}_lgbm"}} for s in ("full", "honest")}}
+
+
+def test_preview_selection_and_run_ids_for_both_libraries():
+    cfg = _selected_config()
+    check_selection(cfg)
+    assert LIBRARIES[0] == tr.PRIMARY_FAMILY == "xgb"
+    assert run_ids(cfg, "xgb") == {"full": "b_full_xgb", "honest": "b_honest_xgb"}
+    assert run_ids(cfg, "lgbm") == {"full": "b_full_lgbm", "honest": "b_honest_lgbm"}
+    no_ref = _selected_config()
+    del no_ref["reference"]["honest"]["lgbm"]
+    with pytest.raises(SelectionNotFixed):
+        check_selection(no_ref)
+    old_rule = _selected_config()
+    old_rule["selected"]["honest"]["family"] = "lgbm"  # a v1-style family pick
+    with pytest.raises(SelectionNotFixed):
+        check_selection(old_rule)
+
+
+def test_preview_pairing_for_both_libraries(scored):
+    # Both libraries' conditions are scored on one trial table; the gap difference uses one
+    # resample for all four score columns, so equal library scores give exactly zero.
+    y, p = scored
+    archive = np.clip(p - 0.05, 0.001, 0.999)
+    scores = pd.DataFrame({"y": y, "xgb__published_style": p, "xgb__near_registration": archive,
+                           "lgbm__published_style": p, "lgbm__near_registration": archive})
+    diff = leakage_gap_difference(y, scores, "xgb__published_style", "xgb__near_registration",
+                                  "lgbm__published_style", "lgbm__near_registration")
+    assert all(v["gap"] == 0 and v["low"] == 0 and v["high"] == 0 for v in diff.values())
+
+
+# ------------------------------------------------------------------------------- rename
+
+
+def test_condition_two_is_near_registration_everywhere():
+    from trial_termination_risk.models.preview import CONDITIONS
+
+    assert [c.key for c in CONDITIONS] == ["published_style", "near_registration", "honest"]
+    old = re.compile(r"at_registration|at[- ]registration:|at-registration condition|"
+                     r"full model at registration", re.IGNORECASE)
+    files = [*sorted((REPO_ROOT / "src").rglob("*.py")), DOCS_DIR / "model_dev_results.md",
+             DOCS_DIR / "model_dev_preview.md", REPO_ROOT / "configs" / "models_v2.yaml"]
+    hits = [f"{f.relative_to(REPO_ROOT)}:{i}" for f in files if f.exists()
+            for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1) if old.search(line)]
+    assert not hits, hits

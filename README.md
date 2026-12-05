@@ -92,15 +92,17 @@ uv run python -m trial_termination_risk.features.build
 uv run python -m trial_termination_risk.features.checks
 ```
 
-Models (exploratory). Train the RQ1 models on the train band, select on the validation band, then rehearse the three held-out conditions on resolved 2019 registrations. Needs the cohort table and the v2 feature tables. No held-out label is loaded: the loader refuses the held-out role outside a confirmatory run.
+Models (exploratory). Train the RQ1 models on the train band, select on the validation band, then rehearse the three held-out conditions on resolved 2019 registrations. XGBoost is selected for every feature set; LightGBM, logistic regression and the base rate are reference results. Needs the cohort table and the v2 feature tables. No held-out label is loaded: the loader refuses the held-out role outside a confirmatory run.
 
 ```bash
-# Base rate, logistic regression and LightGBM for every feature set; runs saved under
-# DATA_DIR/models/<run_id>/; selection written to configs/models_v1.yaml and validation
-# results to docs/model_dev_results.md
+# XGBoost (selected) and LightGBM, logistic regression and the base rate (reference) for
+# every feature set, seed refits, the library check, the leakage-gap decomposition refits
+# and the honest-set comparison; runs saved under DATA_DIR/models/<run_id>/; selection
+# written to configs/models_v2.yaml and validation results to docs/model_dev_results.md
 uv run python -m trial_termination_risk.models.train
-# Commit configs/models_v1.yaml first: the preview refuses to run on an uncommitted selection.
-# docs/model_dev_preview.md: the three conditions on resolved drift_dev trials, paired gaps
+# Commit configs/models_v2.yaml first: the preview refuses to run on an uncommitted selection.
+# docs/model_dev_preview.md: the three conditions on resolved drift_dev trials with both
+# libraries, paired gaps, and the decomposition models' leakage gaps
 uv run python -m trial_termination_risk.models.preview
 ```
 
@@ -116,7 +118,7 @@ See [docs/methodology.md](docs/methodology.md), the [data audit](docs/data_audit
 
 ## Limitations and scope
 
-Public registry data only. AACT holds the latest version of each record. For 2017-2019 registrations, an early copy comes from AACT's monthly archives, a median of about two weeks after first posting, so edits made in that window are already in it. Earlier registrations have no registration-time copy. Recent registrations are censored. See the data audit.
+Public registry data only. AACT holds the latest version of each record. For 2017-2019 registrations, an early copy comes from AACT's monthly archives: a median of 29 days after registration (first submitted) for held-out trials (p90 57) and 22 days for 2019 registrations (p90 40). That span includes the registry's review between submission and first posting (median 6 days, p90 24, across the cohort), whose edits are not public either. The near-registration condition therefore scores this early copy, not the record as submitted, and edits made before the copy are already in it. From first posting to the archive copy the median is about two weeks (16-17 days). Earlier registrations have no registration-time copy. Recent registrations are censored. See the [data audit](docs/data_audit.md), [archive matching](docs/archive_matching.md) and the limitations in [docs/methodology.md](docs/methodology.md).
 
 ## AI assistance
 
