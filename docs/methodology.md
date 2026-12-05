@@ -189,9 +189,31 @@ The FDA-regulated flags stay in both tables but no set uses them. In the latest 
 
 **Held-out flags** (`heldout_flags_v2`, held-out and drift_dev; identical to `heldout_flags_v1` apart from the view version): `far_copy` (delayed posting over 60 days, or a moved archive under matching v3), `archive_filter_pass` (the archive record passes the cohort filter), `covid_exposed` (above), and `has_archive_view`. For held-out only coverage counts are reported.
 
-## Models, evaluation
+## Models (exploratory)
 
-Not started.
+Code: `src/trial_termination_risk/models/`. Selection record: `configs/models_v1.yaml` (generated, status `selected (exploratory)`). Generated results: `docs/model_dev_results.md` (validation) and `docs/model_dev_preview.md` (development preview). Calibration, tier cut points and subgroup reporting by therapeutic area and COVID stratum are a later step.
+
+**Data and the held-out guard.** Models train on the train band (registered 2008-2014) and are selected on the validation band (2015-2016), both on the latest record, RQ1-eligible trials only (completed = 0, terminated = 1). Feature columns come from the dictionary's feature sets (`feature_columns(set_name)`), never from a list in model code. Labels are read from the cohort table with a role filter inside the parquet reader, so rows of roles not asked for are never read; asking for the held-out role raises an error unless a confirmatory flag is passed, and nothing before the confirmatory run passes it (tested). The sensitivity label (unknown status counted as terminated) is available to the loader and is not used for selection.
+
+**Preprocessing** (fitted on train only, then applied unchanged to validation and to either view):
+- *Logistic regression:* one-hot encoding of category features over the levels seen in train (a level first seen later encodes as all zeros); boolean and multi-hot columns as 0/1; integer features, which are all counts or day spans, `log1p`-transformed (proposed: they are right-skewed), then median-imputed with a missing indicator for each column that has nulls in train, then standardized; float features (ages, the sponsor termination rate) imputed and standardized without the log. The encoding of each column follows its dictionary type.
+- *LightGBM:* nulls left for LightGBM's native handling; category features as pandas categoricals whose levels are the dictionary's allowed values, so every band and view shares one coding. Nothing is learned from data in this step.
+- *Negative planned durations* (proposed): set to null and handled as missing. None occur in train, validation or drift_dev on either view, so the rule changes no value now.
+
+**Families.**
+- *Base rate:* every trial scored at the train prevalence.
+- *Logistic regression:* L2 penalty, lbfgs, C over {0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10}.
+- *Gradient boosting:* LightGBM on CPU, 24 configurations drawn at random (fixed seed) from a grid over leaves (7-63), learning rate (0.02-0.1), minimum leaf size (20-100), column and row subsampling and L2 (proposed). For each configuration the number of rounds is set by early stopping on log loss, fitting on train years 2008-2013 and stopping on 2014; the model is then refit on the whole train band with that many rounds. Validation never enters a fit.
+
+**Selection** (settled 2026-12-01): for each feature set, the family and hyperparameters with the highest validation AUPRC, ties broken by the lower Brier score; AUPRC counts as tied when equal at three decimals (proposed). Every metric is reported. The best LightGBM configuration of each set is refit with five seeds (0-4) and the mean and SD of each validation metric reported; selection stays with the seed-0 search, and whether judging LightGBM on its seed mean would change the pick is reported.
+
+**Metrics.** AUROC, AUPRC (average precision), Brier score, log loss, and capture of terminations in the top 10% and 20% of scores (ties at the cut-off shared in proportion), with 95% percentile bootstrap CIs over 1,000 resamples of trials; reliability-curve data in ten equal-count bins (uncalibrated); point metrics by phase. The metric code is checked in tests against scikit-learn and against synthetic cases with known answers.
+
+**Runs.** Each feature set and family is one run under `DATA_DIR/models/<run_id>/`: its search space, candidate table with validation metrics, the selected candidate's fitted model and transforms, its validation scores, the feature set's columns, the data versions (feature dictionary, snapshot, cohort and split), the seed, package versions and the git commit. LightGBM runs with a fixed thread count and deterministic mode, and a test checks that a small run repeats exactly.
+
+**Associations.** LightGBM split-gain shares for the best `full` and `honest` models, read from their fit on train. They describe what a fitted model uses, not why trials terminate, and gain favors columns with many split points. Latest-record fields written when a trial closes (actual enrollment, sites) are reported as candidate leakage signals, alongside train-band medians by outcome; nothing is removed on that basis.
+
+**Development preview** (settled 2026-12-01). After selection is recorded and committed, the three conditions are scored on drift_dev trials (registered 2019, in no modeling band) that are resolved in the snapshot and have both views: (1) the selected `full` model on the latest record, (2) the same model on the archive view, (3) the selected `honest` model on the archive view. Every condition scores the same trials (checked on `nct_id` and label), and gaps use a paired bootstrap (one resample of trials per draw for both conditions). The preview script refuses to run unless the selection file has the selected status and is committed unchanged, and it records its time and the selection commit. It is a rehearsal of the held-out computation, never used for selection: only about 78% of 2019 registrations have resolved, and the resolved ones lean toward short trials.
 
 ## Limitations
 

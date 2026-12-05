@@ -92,6 +92,18 @@ uv run python -m trial_termination_risk.features.build
 uv run python -m trial_termination_risk.features.checks
 ```
 
+Models (exploratory). Train the RQ1 models on the train band, select on the validation band, then rehearse the three held-out conditions on resolved 2019 registrations. Needs the cohort table and the v2 feature tables. No held-out label is loaded: the loader refuses the held-out role outside a confirmatory run.
+
+```bash
+# Base rate, logistic regression and LightGBM for every feature set; runs saved under
+# DATA_DIR/models/<run_id>/; selection written to configs/models_v1.yaml and validation
+# results to docs/model_dev_results.md
+uv run python -m trial_termination_risk.models.train
+# Commit configs/models_v1.yaml first: the preview refuses to run on an uncommitted selection.
+# docs/model_dev_preview.md: the three conditions on resolved drift_dev trials, paired gaps
+uv run python -m trial_termination_risk.models.preview
+```
+
 The cohort rule, labels and split are approved and described in [docs/methodology.md](docs/methodology.md). The table's columns and invariants are defined in `src/trial_termination_risk/data/schema.py`; nothing is written if the table breaks them. Tests that need the built table are skipped when it is absent.
 
 ## Results
